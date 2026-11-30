@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ShunyxOS" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/shunyx_background_primary</item>
+        <item name="android:statusBarColor">@color/shunyx_background_primary</item>
+        <item name="android:navigationBarColor">@color/shunyx_background_primary</item>
+    </style>
+</resources>
