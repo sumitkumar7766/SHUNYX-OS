@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -908,11 +909,23 @@ private fun LockAllAppsDialog(
                 style = typography.bodySmall,
                 color = colors.textSecondary
             )
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = colors.textPrimary,
+                unfocusedTextColor = colors.textPrimary,
+                focusedContainerColor = colors.backgroundPrimary,
+                unfocusedContainerColor = colors.backgroundPrimary,
+                focusedBorderColor = colors.cyberGreen,
+                unfocusedBorderColor = colors.border,
+                focusedLabelColor = colors.cyberGreen,
+                unfocusedLabelColor = colors.textSecondary,
+                cursorColor = colors.cyberGreen
+            )
             OutlinedTextField(
                 value = identityName,
                 onValueChange = { identityName = it },
                 label = { Text("Identity Proof (Your Name)") },
                 singleLine = true,
+                colors = fieldColors,
                 modifier = Modifier
                     .fillMaxWidth()
                     .onFocusChanged { if (it.isFocused) activeField = 0 }
@@ -926,6 +939,7 @@ private fun LockAllAppsDialog(
                 },
                 label = { Text("Enter PIN (4-8 digits)") },
                 singleLine = true,
+                colors = fieldColors,
                 modifier = Modifier
                     .fillMaxWidth()
                     .onFocusChanged { if (it.isFocused) activeField = 1 }
@@ -939,6 +953,7 @@ private fun LockAllAppsDialog(
                 },
                 label = { Text("Confirm PIN") },
                 singleLine = true,
+                colors = fieldColors,
                 modifier = Modifier
                     .fillMaxWidth()
                     .onFocusChanged { if (it.isFocused) activeField = 2 }

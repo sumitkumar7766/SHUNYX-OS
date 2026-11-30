@@ -627,7 +627,7 @@ private class LaunchCommandHandler : CommandHandler {
     override val description = "Launch an imported app (launch <app> | open <app>)"
 
     override fun execute(command: ParsedCommand, context: CommandContext): CommandResult {
-        val query = command.args.joinToString(" ").trim()
+        val query = command.args.joinToString(" ").trim().trim('"', '\'')
         if (query.isEmpty()) {
             return CommandResult.Output(
                 listOf(
@@ -678,7 +678,7 @@ private class LockCommandHandler : CommandHandler {
     override val description = "Enable PIN protection (lock <app>)"
 
     override fun execute(command: ParsedCommand, context: CommandContext): CommandResult {
-        val query = command.args.joinToString(" ").trim()
+        val query = command.args.joinToString(" ").trim().trim('"', '\'')
         if (query.isEmpty()) {
             return CommandResult.Output(
                 listOf(
@@ -715,7 +715,7 @@ private class UnlockCommandHandler : CommandHandler {
     override val description = "Disable protection (unlock <app>)"
 
     override fun execute(command: ParsedCommand, context: CommandContext): CommandResult {
-        val query = command.args.joinToString(" ").trim()
+        val query = command.args.joinToString(" ").trim().trim('"', '\'')
         if (query.isEmpty()) {
             return CommandResult.Output(
                 listOf(
@@ -749,7 +749,7 @@ private class RemoveCommandHandler : CommandHandler {
     override val description = "Remove app from SHUNYX (remove <app>)"
 
     override fun execute(command: ParsedCommand, context: CommandContext): CommandResult {
-        val query = command.args.joinToString(" ").trim()
+        val query = command.args.joinToString(" ").trim().trim('"', '\'')
         if (query.isEmpty()) {
             return CommandResult.Output(
                 listOf(
@@ -784,7 +784,7 @@ private class PinCommandHandler : CommandHandler {
     override val description = "Set or change app PIN (pin <app>)"
 
     override fun execute(command: ParsedCommand, context: CommandContext): CommandResult {
-        val query = command.args.joinToString(" ").trim()
+        val query = command.args.joinToString(" ").trim().trim('"', '\'')
         if (query.isEmpty()) {
             return CommandResult.Output(
                 listOf(

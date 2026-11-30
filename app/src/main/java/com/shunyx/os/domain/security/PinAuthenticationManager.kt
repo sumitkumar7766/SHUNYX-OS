@@ -121,7 +121,8 @@ class PinAuthenticationManager(
         packageName: String,
         pin: String,
         confirmPin: String,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        allowSameAsMaster: Boolean = false
     ): SetupPinResult {
         val policy = securitySettingsFlow.value.policy
         val validation = PinHasher.validatePinFormat(pin, policy.minPinLength, policy.maxPinLength)
@@ -131,9 +132,11 @@ class PinAuthenticationManager(
         if (pin != confirmPin) {
             return SetupPinResult.ValidationError("PIN confirmation does not match.")
         }
-        val masterRecord = credentialRepository.getMasterPinRecord()
-        if (masterRecord != null && PinHasher.verifyPin(pin, masterRecord)) {
-            return SetupPinResult.ValidationError("App PIN should differ from Master Security PIN.")
+        if (!allowSameAsMaster) {
+            val masterRecord = credentialRepository.getMasterPinRecord()
+            if (masterRecord != null && PinHasher.verifyPin(pin, masterRecord)) {
+                return SetupPinResult.ValidationError("App PIN should differ from Master Security PIN.")
+            }
         }
         val record = PinHasher.hashPin(pin = pin, nowMillis = nowMillis)
         credentialRepository.saveAppPinRecord(packageName, record)

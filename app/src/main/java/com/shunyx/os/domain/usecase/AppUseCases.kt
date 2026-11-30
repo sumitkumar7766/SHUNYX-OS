@@ -183,9 +183,16 @@ class ManageAppSecurityUseCase(
         packageName: String,
         pin: String,
         confirmPin: String,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        allowSameAsMaster: Boolean = false
     ): SetupPinResult {
-        val result = pinAuthenticationManager.setupAppPin(packageName, pin, confirmPin, nowMillis)
+        val result = pinAuthenticationManager.setupAppPin(
+            packageName = packageName,
+            pin = pin,
+            confirmPin = confirmPin,
+            nowMillis = nowMillis,
+            allowSameAsMaster = allowSameAsMaster
+        )
         if (result == SetupPinResult.Success) {
             managedAppRepository.updateProtection(packageName, true)
         }

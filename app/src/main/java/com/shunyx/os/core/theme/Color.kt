@@ -11,7 +11,7 @@ object ShunyxPalette {
     val CyberGreenDim = Color(0xFF008F11)
     val CyberGreenMuted = Color(0xFF103A1B)
     val TextPrimary = Color(0xFFD7FCE0)
-    val TextSecondary = Color(0xFF8BA994)
+    val TextSecondary = Color(0xFFA8C9B0)
     val Warning = Color(0xFFFFB000)
     val Error = Color(0xFFFF4545)
     val Border = Color(0xFF173921)
