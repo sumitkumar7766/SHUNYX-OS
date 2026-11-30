@@ -3,46 +3,51 @@ package com.shunyx.os.domain.security
 import com.shunyx.os.domain.model.PinAuthResult
 import com.shunyx.os.domain.model.PinHashRecord
 import com.shunyx.os.domain.model.PinValidationResult
+import com.shunyx.os.domain.model.ProtectionPolicyConfig
 import com.shunyx.os.domain.model.SecurityPolicy
 import com.shunyx.os.domain.model.SecuritySettings
 import com.shunyx.os.domain.model.SetupPinResult
-import java.util.concurrent.atomic.AtomicLong
+import com.shunyx.os.domain.model.VaultIntegrityStatus
 import kotlinx.coroutines.flow.StateFlow
 
 interface SecureCredentialRepository {
     val securitySettingsFlow: StateFlow<SecuritySettings>
+    val vaultIntegrityFlow: StateFlow<VaultIntegrityStatus>
     suspend fun getMasterPinRecord(): PinHashRecord?
     suspend fun saveMasterPinRecord(record: PinHashRecord)
     suspend fun clearMasterPinRecord()
     suspend fun getAppPinRecord(packageName: String): PinHashRecord?
+    suspend fun getAllAppPinRecords(): Map<String, PinHashRecord>
     suspend fun saveAppPinRecord(packageName: String, record: PinHashRecord)
     suspend fun removeAppPinRecord(packageName: String)
     suspend fun clearAllAppPinRecords()
     suspend fun updatePolicy(policy: SecurityPolicy)
+    suspend fun updateProtectionPolicy(protectionPolicy: ProtectionPolicyConfig)
+    suspend fun resetSecurityVault()
     suspend fun getRemainingCooldownSeconds(packageName: String, nowMillis: Long): Long
 }
 
 class PinAuthenticationManager(
     private val credentialRepository: SecureCredentialRepository,
-    private val policyManager: SecurityPolicyManager = SecurityPolicyManager()
+    private val policyManager: SecurityPolicyManager = SecurityPolicyManager(),
+    val sessionManager: SessionManager = SessionManager()
 ) {
-    private val lastMasterAuthMillis = AtomicLong(0L)
-
     val securitySettingsFlow: StateFlow<SecuritySettings> =
         credentialRepository.securitySettingsFlow
 
     suspend fun isMasterPinConfigured(): Boolean =
         credentialRepository.getMasterPinRecord() != null
 
-    fun isMasterSessionActive(nowMillis: Long = System.currentTimeMillis()): Boolean {
-        val last = lastMasterAuthMillis.get()
-        if (last <= 0L) return false
-        val timeoutMs = securitySettingsFlow.value.policy.sessionTimeoutSeconds * 1000L
-        return timeoutMs > 0L && (nowMillis - last) <= timeoutMs
-    }
+    fun isMasterSessionActive(): Boolean =
+        sessionManager.isMasterSessionActive()
 
     fun clearSession() {
-        lastMasterAuthMillis.set(0L)
+        sessionManager.invalidateSession()
+    }
+
+    fun onAppBackgrounded() {
+        val lockOnBg = securitySettingsFlow.value.protectionPolicy.lockOnBackground
+        sessionManager.onAppBackgrounded(lockOnBg)
     }
 
     suspend fun setupMasterPin(
@@ -60,7 +65,7 @@ class PinAuthenticationManager(
         }
         val record = PinHasher.hashPin(pin = pin, nowMillis = nowMillis)
         credentialRepository.saveMasterPinRecord(record)
-        lastMasterAuthMillis.set(nowMillis)
+        sessionManager.startMasterSession(policy.sessionTimeoutSeconds)
         return SetupPinResult.Success
     }
 
@@ -71,19 +76,24 @@ class PinAuthenticationManager(
         val policy = securitySettingsFlow.value.policy
         val record = credentialRepository.getMasterPinRecord() ?: return PinAuthResult.NotConfigured
 
-        val lockoutSeconds = policyManager.remainingLockoutSeconds(record, nowMillis)
+        val lockoutSeconds = policyManager.remainingLockoutSeconds(record, nowMillis, policy.maxCooldownSeconds)
         if (lockoutSeconds > 0L) {
             return PinAuthResult.LockedOut(lockoutSeconds)
         }
 
+        if (!sessionManager.checkRapidSubmissionAllowed()) {
+            return PinAuthResult.InvalidPin(policyManager.remainingAttemptsBeforeCooldown(record, policy))
+        }
+
         return if (PinHasher.verifyPin(pin, record)) {
             credentialRepository.saveMasterPinRecord(policyManager.recordSuccess(record, nowMillis))
-            lastMasterAuthMillis.set(nowMillis)
+            sessionManager.startMasterSession(policy.sessionTimeoutSeconds)
             PinAuthResult.Success
         } else {
+            sessionManager.markFailedSubmission()
             val updated = policyManager.recordFailure(record, nowMillis, policy)
             credentialRepository.saveMasterPinRecord(updated)
-            val newLockout = policyManager.remainingLockoutSeconds(updated, nowMillis)
+            val newLockout = policyManager.remainingLockoutSeconds(updated, nowMillis, policy.maxCooldownSeconds)
             if (newLockout > 0L) {
                 PinAuthResult.LockedOut(newLockout)
             } else {
@@ -137,18 +147,23 @@ class PinAuthenticationManager(
         val policy = securitySettingsFlow.value.policy
         val record = credentialRepository.getAppPinRecord(packageName) ?: return PinAuthResult.NotConfigured
 
-        val lockoutSeconds = policyManager.remainingLockoutSeconds(record, nowMillis)
+        val lockoutSeconds = policyManager.remainingLockoutSeconds(record, nowMillis, policy.maxCooldownSeconds)
         if (lockoutSeconds > 0L) {
             return PinAuthResult.LockedOut(lockoutSeconds)
+        }
+
+        if (!sessionManager.checkRapidSubmissionAllowed()) {
+            return PinAuthResult.InvalidPin(policyManager.remainingAttemptsBeforeCooldown(record, policy))
         }
 
         return if (PinHasher.verifyPin(pin, record)) {
             credentialRepository.saveAppPinRecord(packageName, policyManager.recordSuccess(record, nowMillis))
             PinAuthResult.Success
         } else {
+            sessionManager.markFailedSubmission()
             val updated = policyManager.recordFailure(record, nowMillis, policy)
             credentialRepository.saveAppPinRecord(packageName, updated)
-            val newLockout = policyManager.remainingLockoutSeconds(updated, nowMillis)
+            val newLockout = policyManager.remainingLockoutSeconds(updated, nowMillis, policy.maxCooldownSeconds)
             if (newLockout > 0L) {
                 PinAuthResult.LockedOut(newLockout)
             } else {
@@ -186,5 +201,9 @@ class PinAuthenticationManager(
 
     suspend fun updatePolicy(policy: SecurityPolicy) {
         credentialRepository.updatePolicy(policy)
+    }
+
+    suspend fun updateProtectionPolicy(protectionPolicy: ProtectionPolicyConfig) {
+        credentialRepository.updateProtectionPolicy(protectionPolicy)
     }
 }
