@@ -21,15 +21,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalTextInputService
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shunyx.os.core.theme.ShunyxTheme
 import com.shunyx.os.domain.command.TerminalAction
+import com.shunyx.os.ui.components.CyberButton
 import com.shunyx.os.ui.components.CyberKeyboard
 import com.shunyx.os.ui.components.CyberTopBar
 import com.shunyx.os.ui.components.StatusIndicator
@@ -45,6 +50,8 @@ fun TerminalScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = ShunyxTheme.colors
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    var showKeyboard by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val triggerHaptic = rememberCyberHapticAction()
 
@@ -144,27 +151,38 @@ fun TerminalScreen(
                             rawCommand = cmd,
                             systemIs24Hour = DateFormat.is24HourFormat(context)
                         )
-                    }
+                    },
+                    onInputActivated = { showKeyboard = true }
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            CyberKeyboard(
-                onCharacter = { ch ->
-                    viewModel.onInputChange(uiState.inputText + ch)
-                },
-                onBackspace = {
-                    if (uiState.inputText.isNotEmpty()) {
-                        viewModel.onInputChange(uiState.inputText.dropLast(1))
+            if (showKeyboard) {
+                Spacer(modifier = Modifier.height(6.dp))
+                CyberButton(
+                    text = "HIDE KEYBOARD",
+                    onClick = {
+                        showKeyboard = false
+                        focusManager.clearFocus()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                CyberKeyboard(
+                    onCharacter = { ch ->
+                        viewModel.onInputChange(uiState.inputText + ch)
+                    },
+                    onBackspace = {
+                        if (uiState.inputText.isNotEmpty()) {
+                            viewModel.onInputChange(uiState.inputText.dropLast(1))
+                        }
+                    },
+                    onEnter = {
+                        viewModel.executeCommand(
+                            systemIs24Hour = DateFormat.is24HourFormat(context)
+                        )
                     }
-                },
-                onEnter = {
-                    viewModel.executeCommand(
-                        systemIs24Hour = DateFormat.is24HourFormat(context)
-                    )
-                }
-            )
+                )
+            }
         }
     }
 }

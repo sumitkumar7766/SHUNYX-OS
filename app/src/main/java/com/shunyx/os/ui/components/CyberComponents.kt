@@ -36,11 +36,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -405,14 +409,40 @@ fun CommandField(
     singleLine: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    fieldDescription: String = placeholder
+    fieldDescription: String = placeholder,
+    useGlobalCyberKeyboard: Boolean = true
 ) {
     val colors = ShunyxTheme.colors
+    val cyberKeyboardController = LocalCyberKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val currentValue by rememberUpdatedState(value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
+            .onFocusChanged { state ->
+                if (useGlobalCyberKeyboard && cyberKeyboardController != null) {
+                    if (state.isFocused) {
+                        cyberKeyboardController.attach(
+                            CyberKeyboardTarget(
+                                onCharacter = { ch -> currentOnValueChange(currentValue + ch) },
+                                onBackspace = {
+                                    if (currentValue.isNotEmpty()) {
+                                        currentOnValueChange(currentValue.dropLast(1))
+                                    }
+                                },
+                                onEnter = {
+                                    cyberKeyboardController.detach()
+                                    focusManager.clearFocus()
+                                }
+                            )
+                        )
+                    }
+                }
+            }
             .semantics { contentDescription = fieldDescription },
         singleLine = singleLine,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.textPrimary),

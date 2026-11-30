@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -56,6 +57,7 @@ fun CommandInput(
     onInputChange: (String) -> Unit,
     onExecute: () -> Unit,
     onQuickCommand: (String) -> Unit,
+    onInputActivated: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = ShunyxTheme.colors
@@ -107,6 +109,7 @@ fun CommandInput(
                 onValueChange = onInputChange,
                 placeholder = "Type command or alias...",
                 fieldDescription = "Terminal command input",
+                useGlobalCyberKeyboard = false,
                 leadingContent = {
                     Text(
                         text = CommandEngine.PROMPT,
@@ -127,7 +130,11 @@ fun CommandInput(
                         onExecute()
                     }
                 ),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .onFocusChanged { state ->
+                        if (state.isFocused) onInputActivated()
+                    }
             )
 
             Spacer(modifier = Modifier.width(8.dp))

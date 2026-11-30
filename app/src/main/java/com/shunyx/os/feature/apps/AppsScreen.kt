@@ -44,12 +44,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,12 +64,14 @@ import com.shunyx.os.domain.model.BulkImportResult
 import com.shunyx.os.domain.model.InstalledAppInfo
 import com.shunyx.os.domain.model.ManagedApp
 import com.shunyx.os.domain.model.PackageVisibilityStatus
+import com.shunyx.os.ui.components.BlockSystemKeyboard
 import com.shunyx.os.ui.components.CommandField
 import com.shunyx.os.ui.components.CyberAppIcon
 import com.shunyx.os.ui.components.CyberButton
 import com.shunyx.os.ui.components.CyberCard
 import com.shunyx.os.ui.components.CyberConfirmationDialog
 import com.shunyx.os.ui.components.CyberDivider
+import com.shunyx.os.ui.components.CyberKeyboard
 import com.shunyx.os.ui.components.CyberPinGateDialog
 import com.shunyx.os.ui.components.CyberPinSetupDialog
 import com.shunyx.os.ui.components.CyberStatusBadge
@@ -886,8 +890,10 @@ private fun LockAllAppsDialog(
     var identityName by remember(initialIdentityName) { mutableStateOf(initialIdentityName) }
     var pin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
+    var activeField by remember { mutableIntStateOf(0) }
 
     Dialog(onDismissRequest = onDismiss) {
+        BlockSystemKeyboard {
         CyberCard(
             modifier = Modifier.fillMaxWidth(),
             borderColor = colors.cyberGreen
@@ -907,7 +913,9 @@ private fun LockAllAppsDialog(
                 onValueChange = { identityName = it },
                 label = { Text("Identity Proof (Your Name)") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { if (it.isFocused) activeField = 0 }
             )
             OutlinedTextField(
                 value = pin,
@@ -918,7 +926,9 @@ private fun LockAllAppsDialog(
                 },
                 label = { Text("Enter PIN (4-8 digits)") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { if (it.isFocused) activeField = 1 }
             )
             OutlinedTextField(
                 value = confirmPin,
@@ -929,7 +939,32 @@ private fun LockAllAppsDialog(
                 },
                 label = { Text("Confirm PIN") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { if (it.isFocused) activeField = 2 }
+            )
+            CyberKeyboard(
+                onCharacter = { ch ->
+                    when (activeField) {
+                        0 -> identityName += ch
+                        1 -> if (ch.all { it.isDigit() } && pin.length < 8) pin += ch
+                        2 -> if (ch.all { it.isDigit() } && confirmPin.length < 8) confirmPin += ch
+                    }
+                },
+                onBackspace = {
+                    when (activeField) {
+                        0 -> if (identityName.isNotEmpty()) identityName = identityName.dropLast(1)
+                        1 -> if (pin.isNotEmpty()) pin = pin.dropLast(1)
+                        2 -> if (confirmPin.isNotEmpty()) confirmPin = confirmPin.dropLast(1)
+                    }
+                },
+                onEnter = {
+                    if (activeField < 2) {
+                        activeField++
+                    } else {
+                        onConfirm(identityName, pin, confirmPin)
+                    }
+                }
             )
             if (!errorMessage.isNullOrBlank()) {
                 Text(
@@ -953,6 +988,7 @@ private fun LockAllAppsDialog(
                     modifier = Modifier.weight(1f)
                 )
             }
+        }
         }
     }
 }

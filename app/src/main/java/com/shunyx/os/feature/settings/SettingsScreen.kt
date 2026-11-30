@@ -156,32 +156,23 @@ fun SettingsScreen(
                     CyberButton(
                         text = "SET AS DEFAULT LAUNCHER",
                         onClick = {
-                            val opened = runCatching {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            val openedHomeSettings = runCatching {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_HOME_SETTINGS)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                                true
+                            }.getOrDefault(false)
+
+                            if (!openedHomeSettings && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                runCatching {
                                     val roleManager = context.getSystemService(RoleManager::class.java)
-                                    if (roleManager != null &&
-                                        roleManager.isRoleAvailable(RoleManager.ROLE_HOME) &&
-                                        !roleManager.isRoleHeld(RoleManager.ROLE_HOME)
-                                    ) {
+                                    if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
                                         context.startActivity(
                                             roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
                                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                         )
-                                        true
-                                    } else {
-                                        false
                                     }
-                                } else {
-                                    false
-                                }
-                            }.getOrDefault(false)
-
-                            if (!opened) {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Settings.ACTION_HOME_SETTINGS)
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    )
                                 }
                             }
                         },

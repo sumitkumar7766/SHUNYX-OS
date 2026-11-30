@@ -10,13 +10,16 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
@@ -76,6 +79,10 @@ import com.shunyx.os.feature.terminal.TerminalScreen
 import com.shunyx.os.feature.terminal.TerminalViewModel
 import com.shunyx.os.ui.components.Cyber3DBackdrop
 import com.shunyx.os.ui.components.CyberBottomBar
+import com.shunyx.os.ui.components.CyberButton
+import com.shunyx.os.ui.components.CyberKeyboard
+import com.shunyx.os.ui.components.CyberKeyboardController
+import com.shunyx.os.ui.components.LocalCyberKeyboardController
 import com.shunyx.os.ui.components.CyberNavDestinationItem
 import com.shunyx.os.ui.components.MatrixBackground
 import com.shunyx.os.ui.components.ProvideCyberHaptics
@@ -298,7 +305,13 @@ fun ShunyxRootApp(
         }
     }
 
+    val cyberKeyboardController = remember { CyberKeyboardController() }
+    LaunchedEffect(currentRoute) {
+        cyberKeyboardController.detach()
+    }
+
     ProvideCyberHaptics(enabled = preferences.hapticFeedbackEnabled) {
+        CompositionLocalProvider(LocalCyberKeyboardController provides cyberKeyboardController) {
         Box(modifier = modifier.fillMaxSize()) {
             MatrixBackground(
                 enabled = preferences.matrixEnabled,
@@ -503,10 +516,32 @@ fun ShunyxRootApp(
                 }
             }
 
+            cyberKeyboardController.activeTarget?.let { target ->
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    CyberButton(
+                        text = "HIDE KEYBOARD",
+                        onClick = { cyberKeyboardController.detach() },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    CyberKeyboard(
+                        onCharacter = target.onCharacter,
+                        onBackspace = target.onBackspace,
+                        onEnter = target.onEnter
+                    )
+                }
+            }
+
             AppsModalHost(
                 uiState = appsUiState,
                 viewModel = appsViewModel
             )
+        }
         }
     }
 }

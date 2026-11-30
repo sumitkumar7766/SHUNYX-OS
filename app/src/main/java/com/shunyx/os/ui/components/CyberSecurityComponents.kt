@@ -209,6 +209,7 @@ fun CyberPinGateDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        BlockSystemKeyboard {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -272,6 +273,7 @@ fun CyberPinGateDialog(
                         },
                         placeholder = "ENTER OPERATOR CALLSIGN...",
                         fieldDescription = "Operator identity name",
+                        useGlobalCyberKeyboard = false,
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (!identityError.isNullOrBlank()) {
@@ -292,7 +294,28 @@ fun CyberPinGateDialog(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+                    CyberKeyboard(
+                        onCharacter = { ch ->
+                            identityInput += ch
+                            identityError = null
+                        },
+                        onBackspace = {
+                            if (identityInput.isNotEmpty()) {
+                                identityInput = identityInput.dropLast(1)
+                            }
+                            identityError = null
+                        },
+                        onEnter = {
+                            if (identityInput.trim().equals(expectedIdentityName?.trim(), ignoreCase = true)) {
+                                identityVerified = true
+                                identityError = null
+                            } else {
+                                identityError = "[!] INTRUSION ALERT: IDENTITY MISMATCH — ACCESS DENIED"
+                            }
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
                     CyberButton(
                         text = "VERIFY IDENTITY",
                         filled = true,
@@ -384,6 +407,7 @@ fun CyberPinGateDialog(
                 }
             }
         }
+        }
     }
 }
 
@@ -409,6 +433,7 @@ fun CyberPinSetupDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        BlockSystemKeyboard {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -532,6 +557,7 @@ fun CyberPinSetupDialog(
                     }
                 }
             }
+        }
         }
     }
 }

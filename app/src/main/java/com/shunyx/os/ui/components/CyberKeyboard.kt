@@ -20,17 +20,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalTextInputService
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.shunyx.os.core.theme.ShunyxTheme
 import com.shunyx.os.core.utilities.CyberSoundEngine
+import kotlinx.coroutines.awaitCancellation
 
 private val AlphaRow1 = listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
 private val AlphaRow2 = listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
@@ -39,6 +47,40 @@ private val AlphaRow3 = listOf("z", "x", "c", "v", "b", "n", "m")
 private val SymbolRow1 = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
 private val SymbolRow2 = listOf("-", "_", ".", "/", ":", "@", "#", "$", "*")
 private val SymbolRow3 = listOf("+", "=", "<", ">", "[", "]", "?")
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun BlockSystemKeyboard(content: @Composable () -> Unit) {
+    @Suppress("DEPRECATION")
+    CompositionLocalProvider(LocalTextInputService provides null) {
+        InterceptPlatformTextInput(
+            interceptor = { _, _ -> awaitCancellation() },
+            content = content
+        )
+    }
+}
+
+data class CyberKeyboardTarget(
+    val onCharacter: (String) -> Unit,
+    val onBackspace: () -> Unit,
+    val onEnter: () -> Unit
+)
+
+@Stable
+class CyberKeyboardController {
+    var activeTarget by mutableStateOf<CyberKeyboardTarget?>(null)
+        private set
+
+    fun attach(target: CyberKeyboardTarget) {
+        activeTarget = target
+    }
+
+    fun detach() {
+        activeTarget = null
+    }
+}
+
+val LocalCyberKeyboardController = staticCompositionLocalOf<CyberKeyboardController?> { null }
 
 @Composable
 fun CyberKeyboard(
@@ -61,13 +103,13 @@ fun CyberKeyboard(
             .clip(RoundedCornerShape(12.dp))
             .background(colors.backgroundSecondary.copy(alpha = 0.96f))
             .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Row 1
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             row1.forEach { key ->
                 val out = if (!symbolsMode && uppercase) key.uppercase() else key
@@ -205,13 +247,13 @@ private fun CyberKey(
     val triggerHaptic = rememberCyberHapticAction()
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 42.dp)
-            .clip(RoundedCornerShape(7.dp))
+            .defaultMinSize(minHeight = 50.dp)
+            .clip(RoundedCornerShape(8.dp))
             .background(if (isAccent) colors.cyberGreenMuted else colors.surface)
             .border(
                 width = 1.dp,
                 color = if (isAccent) colors.cyberGreen else colors.border,
-                shape = RoundedCornerShape(7.dp)
+                shape = RoundedCornerShape(8.dp)
             )
             .clickable {
                 triggerHaptic()
@@ -221,7 +263,7 @@ private fun CyberKey(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
             fontWeight = FontWeight.SemiBold,
             color = if (isAccent) colors.cyberGreen else colors.textPrimary
         )
@@ -239,13 +281,13 @@ private fun CyberActionKey(
     val triggerHaptic = rememberCyberHapticAction()
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 42.dp)
-            .clip(RoundedCornerShape(7.dp))
+            .defaultMinSize(minHeight = 50.dp)
+            .clip(RoundedCornerShape(8.dp))
             .background(if (isPrimary) colors.cyberGreen else colors.surfaceElevated)
             .border(
                 width = 1.dp,
                 color = if (isPrimary) colors.cyberGreen else colors.border,
-                shape = RoundedCornerShape(7.dp)
+                shape = RoundedCornerShape(8.dp)
             )
             .clickable {
                 triggerHaptic()
