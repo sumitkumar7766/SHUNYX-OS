@@ -28,23 +28,26 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.shunyx.os.core.theme.ShunyxTheme
+import com.shunyx.os.domain.model.MatrixPowerMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 private const val MATRIX_GLYPHS = "01SHUNYX<>[]{}/+=*"
-private const val COLUMN_COUNT = 16
-private const val TRAIL_LENGTH = 5
-private const val FRAME_INTERVAL_MS = 55L
+private const val MAX_COLUMNS = 18
 
 @Composable
 fun MatrixBackground(
     enabled: Boolean,
+    powerMode: MatrixPowerMode = MatrixPowerMode.LOW,
+    batterySaverProfile: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val colors = ShunyxTheme.colors
     val context = LocalContext.current
     val isInspection = LocalInspectionMode.current
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    val effectivelyEnabled = enabled && !batterySaverProfile && powerMode != MatrixPowerMode.OFF
 
     var isForeground by remember(lifecycleOwner) {
         mutableStateOf(
@@ -72,7 +75,7 @@ fun MatrixBackground(
         }.getOrDefault(false)
     }
 
-    if (!enabled) {
+    if (!effectivelyEnabled) {
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -80,6 +83,11 @@ fun MatrixBackground(
         )
         return
     }
+
+    val activeColumns = if (powerMode == MatrixPowerMode.LOW) 11 else MAX_COLUMNS
+    val trailLength = if (powerMode == MatrixPowerMode.LOW) 4 else 5
+    val frameIntervalMs = if (powerMode == MatrixPowerMode.LOW) 85L else 55L
+    val maxAlpha = if (powerMode == MatrixPowerMode.LOW) 0.11f else 0.18f
 
     val textMeasurer = rememberTextMeasurer()
     val glyphColor = colors.cyberGreen
@@ -95,22 +103,22 @@ fun MatrixBackground(
     }
 
     val columnOffsets = remember {
-        FloatArray(COLUMN_COUNT) { idx -> ((idx * 37) % 100) / 100f }
+        FloatArray(MAX_COLUMNS) { idx -> ((idx * 37) % 100) / 100f }
     }
     val columnSpeeds = remember {
-        FloatArray(COLUMN_COUNT) { idx -> 0.0045f + (idx % 5) * 0.0014f }
+        FloatArray(MAX_COLUMNS) { idx -> 0.0045f + (idx % 5) * 0.0014f }
     }
     val columnSeeds = remember {
-        IntArray(COLUMN_COUNT) { idx -> (idx * 7 + 3) % MATRIX_GLYPHS.length }
+        IntArray(MAX_COLUMNS) { idx -> (idx * 7 + 3) % MATRIX_GLYPHS.length }
     }
 
     var frameTick by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(enabled, isForeground, reduceMotion, isInspection) {
-        if (!enabled || !isForeground || reduceMotion || isInspection) return@LaunchedEffect
+    LaunchedEffect(effectivelyEnabled, isForeground, reduceMotion, isInspection, frameIntervalMs, activeColumns) {
+        if (!effectivelyEnabled || !isForeground || reduceMotion || isInspection) return@LaunchedEffect
         while (isActive) {
-            delay(FRAME_INTERVAL_MS)
-            for (col in 0 until COLUMN_COUNT) {
+            delay(frameIntervalMs)
+            for (col in 0 until activeColumns) {
                 var next = columnOffsets[col] + columnSpeeds[col]
                 if (next > 1.25f) {
                     next = -0.2f
@@ -127,30 +135,29 @@ fun MatrixBackground(
             .fillMaxSize()
             .background(colors.backgroundPrimary)
     ) {
-        // Read frameTick inside draw scope so only Canvas redraws each tick.
         val tickSnapshot = frameTick
         val width = size.width
         val height = size.height
         if (width <= 0f || height <= 0f) return@Canvas
 
-        val colSpacing = width / COLUMN_COUNT
+        val colSpacing = width / activeColumns
         val stepY = 22.dp.toPx()
 
-        for (col in 0 until COLUMN_COUNT) {
+        for (col in 0 until activeColumns) {
             val x = col * colSpacing + colSpacing * 0.3f
             val headY = columnOffsets[col] * height
             val baseSeed = columnSeeds[col] + (tickSnapshot / 8)
 
-            for (trail in 0 until TRAIL_LENGTH) {
+            for (trail in 0 until trailLength) {
                 val y = headY - trail * stepY
                 if (y < -stepY || y > height) continue
 
                 val glyphIndex = (baseSeed + trail * 3) % glyphLayouts.size
                 val alpha = when (trail) {
-                    0 -> 0.16f
-                    1 -> 0.11f
-                    2 -> 0.08f
-                    else -> 0.045f
+                    0 -> maxAlpha
+                    1 -> maxAlpha * 0.7f
+                    2 -> maxAlpha * 0.45f
+                    else -> maxAlpha * 0.25f
                 }
                 val tint: Color = if (trail == 0) colors.cyberGreen else colors.cyberGreenDim
                 drawText(

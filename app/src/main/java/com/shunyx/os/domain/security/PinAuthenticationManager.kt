@@ -30,7 +30,8 @@ interface SecureCredentialRepository {
 class PinAuthenticationManager(
     private val credentialRepository: SecureCredentialRepository,
     private val policyManager: SecurityPolicyManager = SecurityPolicyManager(),
-    val sessionManager: SessionManager = SessionManager()
+    val sessionManager: SessionManager = SessionManager(),
+    private val rapidSubmissionGuardMs: Long = 350L
 ) {
     val securitySettingsFlow: StateFlow<SecuritySettings> =
         credentialRepository.securitySettingsFlow
@@ -81,7 +82,7 @@ class PinAuthenticationManager(
             return PinAuthResult.LockedOut(lockoutSeconds)
         }
 
-        if (!sessionManager.checkRapidSubmissionAllowed()) {
+        if (!sessionManager.checkRapidSubmissionAllowed(rapidSubmissionGuardMs)) {
             return PinAuthResult.InvalidPin(policyManager.remainingAttemptsBeforeCooldown(record, policy))
         }
 
@@ -152,7 +153,7 @@ class PinAuthenticationManager(
             return PinAuthResult.LockedOut(lockoutSeconds)
         }
 
-        if (!sessionManager.checkRapidSubmissionAllowed()) {
+        if (!sessionManager.checkRapidSubmissionAllowed(rapidSubmissionGuardMs)) {
             return PinAuthResult.InvalidPin(policyManager.remainingAttemptsBeforeCooldown(record, policy))
         }
 

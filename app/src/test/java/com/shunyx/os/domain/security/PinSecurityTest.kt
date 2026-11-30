@@ -3,9 +3,11 @@ package com.shunyx.os.domain.security
 import com.shunyx.os.domain.model.PinAuthResult
 import com.shunyx.os.domain.model.PinHashRecord
 import com.shunyx.os.domain.model.PinValidationResult
+import com.shunyx.os.domain.model.ProtectionPolicyConfig
 import com.shunyx.os.domain.model.SecurityPolicy
 import com.shunyx.os.domain.model.SecuritySettings
 import com.shunyx.os.domain.model.SetupPinResult
+import com.shunyx.os.domain.model.VaultIntegrityStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
@@ -21,7 +23,9 @@ class PinSecurityTest {
         private var master: PinHashRecord? = null
         private val apps = mutableMapOf<String, PinHashRecord>()
         private val _settings = MutableStateFlow(SecuritySettings())
+        private val _integrity = MutableStateFlow(VaultIntegrityStatus.HEALTHY)
         override val securitySettingsFlow: StateFlow<SecuritySettings> = _settings
+        override val vaultIntegrityFlow: StateFlow<VaultIntegrityStatus> = _integrity
 
         override suspend fun getMasterPinRecord(): PinHashRecord? = master
         override suspend fun saveMasterPinRecord(record: PinHashRecord) {
@@ -33,6 +37,7 @@ class PinSecurityTest {
             _settings.value = _settings.value.copy(masterPinConfigured = false)
         }
         override suspend fun getAppPinRecord(packageName: String): PinHashRecord? = apps[packageName]
+        override suspend fun getAllAppPinRecords(): Map<String, PinHashRecord> = apps.toMap()
         override suspend fun saveAppPinRecord(packageName: String, record: PinHashRecord) {
             apps[packageName] = record
         }
@@ -44,6 +49,14 @@ class PinSecurityTest {
         }
         override suspend fun updatePolicy(policy: SecurityPolicy) {
             _settings.value = _settings.value.copy(policy = policy)
+        }
+        override suspend fun updateProtectionPolicy(protectionPolicy: ProtectionPolicyConfig) {
+            _settings.value = _settings.value.copy(protectionPolicy = protectionPolicy)
+        }
+        override suspend fun resetSecurityVault() {
+            master = null
+            apps.clear()
+            _settings.value = SecuritySettings()
         }
         override suspend fun getRemainingCooldownSeconds(packageName: String, nowMillis: Long): Long {
             val rec = apps[packageName] ?: return 0L
@@ -77,7 +90,7 @@ class PinSecurityTest {
     @Test
     fun pinAuthManager_setupVerifyLockoutExpiryAndRecovery_work() = kotlinx.coroutines.test.runTest {
         val repo = InMemoryCredentialRepository()
-        val manager = PinAuthenticationManager(repo)
+        val manager = PinAuthenticationManager(repo, rapidSubmissionGuardMs = 0L)
 
         // Mismatched confirmation rejected
         assertTrue(manager.setupMasterPin("9900", "9901") is SetupPinResult.ValidationError)

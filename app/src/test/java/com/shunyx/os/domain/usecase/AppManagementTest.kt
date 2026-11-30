@@ -11,8 +11,10 @@ import com.shunyx.os.domain.model.InstalledAppInfo
 import com.shunyx.os.domain.model.ManagedApp
 import com.shunyx.os.domain.model.PinAuthResult
 import com.shunyx.os.domain.model.PinHashRecord
+import com.shunyx.os.domain.model.ProtectionPolicyConfig
 import com.shunyx.os.domain.model.SecurityPolicy
 import com.shunyx.os.domain.model.SecuritySettings
+import com.shunyx.os.domain.model.VaultIntegrityStatus
 import com.shunyx.os.domain.security.PinAuthenticationManager
 import com.shunyx.os.domain.security.SecureCredentialRepository
 import kotlinx.coroutines.flow.Flow
@@ -89,14 +91,18 @@ class AppManagementTest {
         var master: PinHashRecord? = null
         val apps = mutableMapOf<String, PinHashRecord>()
         override val securitySettingsFlow: StateFlow<SecuritySettings> = MutableStateFlow(SecuritySettings())
+        override val vaultIntegrityFlow: StateFlow<VaultIntegrityStatus> = MutableStateFlow(VaultIntegrityStatus.HEALTHY)
         override suspend fun getMasterPinRecord() = master
         override suspend fun saveMasterPinRecord(record: PinHashRecord) { master = record }
         override suspend fun clearMasterPinRecord() { master = null }
         override suspend fun getAppPinRecord(packageName: String) = apps[packageName]
+        override suspend fun getAllAppPinRecords(): Map<String, PinHashRecord> = apps.toMap()
         override suspend fun saveAppPinRecord(packageName: String, record: PinHashRecord) { apps[packageName] = record }
         override suspend fun removeAppPinRecord(packageName: String) { apps.remove(packageName) }
         override suspend fun clearAllAppPinRecords() { apps.clear() }
         override suspend fun updatePolicy(policy: SecurityPolicy) {}
+        override suspend fun updateProtectionPolicy(protectionPolicy: ProtectionPolicyConfig) {}
+        override suspend fun resetSecurityVault() { master = null; apps.clear() }
         override suspend fun getRemainingCooldownSeconds(packageName: String, nowMillis: Long) = 0L
     }
 
@@ -112,7 +118,7 @@ class AppManagementTest {
     fun importSingleAndDuplicateAndBulkImport_workCorrectly() = kotlinx.coroutines.test.runTest {
         val managedRepo = FakeManagedAppRepository()
         val credRepo = FakeCredRepo()
-        val pinMgr = PinAuthenticationManager(credRepo)
+        val pinMgr = PinAuthenticationManager(credRepo, rapidSubmissionGuardMs = 0L)
         val importUseCase = AppImportUseCase(managedRepo, pinMgr)
 
         val wa = InstalledAppInfo("com.whatsapp", "WhatsApp", isSystemApp = false)
@@ -167,7 +173,7 @@ class AppManagementTest {
         val aliasRepo = FakeAliasRepository()
         val managedRepo = FakeManagedAppRepository()
         val credRepo = FakeCredRepo()
-        val pinMgr = PinAuthenticationManager(credRepo)
+        val pinMgr = PinAuthenticationManager(credRepo, rapidSubmissionGuardMs = 0L)
         val secUseCase = ManageAppSecurityUseCase(managedRepo, aliasRepo, pinMgr)
 
         pinMgr.setupMasterPin("9900", "9900")

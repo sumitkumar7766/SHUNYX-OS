@@ -106,14 +106,20 @@ fun HomeScreen(
 
     var currentTime by remember { mutableStateOf(LocalTime.now()) }
     var currentDate by remember { mutableStateOf(LocalDate.now()) }
+    val batterySaver = uiState.preferences.batterySaverProfileEnabled
 
-    // Lifecycle-aware clock tick aligned to second boundaries; pauses automatically in background.
-    LaunchedEffect(isStarted) {
+    // Lifecycle-aware clock tick; uses minute intervals in SHUNYX Battery Saver profile.
+    LaunchedEffect(isStarted, batterySaver) {
         if (!isStarted) return@LaunchedEffect
         while (isActive) {
             currentTime = LocalTime.now()
             currentDate = LocalDate.now()
-            val delayMs = (1000L - (System.currentTimeMillis() % 1000L)).coerceIn(100L, 1000L)
+            val nowMs = System.currentTimeMillis()
+            val delayMs = if (batterySaver) {
+                (60_000L - (nowMs % 60_000L)).coerceIn(1_000L, 60_000L)
+            } else {
+                (1000L - (nowMs % 1000L)).coerceIn(100L, 1000L)
+            }
             delay(delayMs)
         }
     }
@@ -123,14 +129,18 @@ fun HomeScreen(
         mode = uiState.preferences.clockFormatMode,
         systemIs24Hour = systemIs24Hour
     )
-    val formattedHeroTime = SystemFormatters.formatClockTime(currentTime, use24Hour, includeSeconds = true)
+    val formattedHeroTime = SystemFormatters.formatClockTime(
+        currentTime,
+        use24Hour,
+        includeSeconds = !batterySaver
+    )
     val formattedHeaderTime = SystemFormatters.formatClockTime(currentTime, use24Hour, includeSeconds = false)
     val formattedDate = SystemFormatters.formatClockDate(currentDate)
 
     Column(modifier = modifier.fillMaxSize()) {
         CyberTopBar(
             title = "SHUNYX OS",
-            subtitle = "CYBER CORE / PHASE 01",
+            subtitle = "CYBER CORE // v1.0.0",
             showEmblem = true,
             trailingContent = {
                 Column(horizontalAlignment = Alignment.End) {

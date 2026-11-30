@@ -297,4 +297,22 @@ class CommandEngineTest {
         val airplane = engine.execute("airplane", sampleContext()) as CommandResult.Action
         assertEquals(TerminalAction.OpenSystemSettings(SystemSettingsTarget.AIRPLANE_MODE), airplane.action)
     }
+
+    @Test
+    fun phase4SecurityAndPerformanceCommands_work() {
+        val sec = engine.execute("security", sampleContext()) as CommandResult.Action
+        assertEquals(TerminalAction.Navigate(TerminalDestination.SECURITY_DASHBOARD), sec.action)
+
+        val rec = engine.execute("recovery", sampleContext()) as CommandResult.Action
+        assertEquals(TerminalAction.Navigate(TerminalDestination.RECOVERY_CENTER), rec.action)
+
+        val emerg = engine.execute("emergency", sampleContext()) as CommandResult.Action
+        assertEquals(TerminalAction.Navigate(TerminalDestination.RECOVERY_CENTER), emerg.action)
+
+        val perf = engine.execute("perf", sampleContext()) as CommandResult.Action
+        assertEquals(TerminalAction.Navigate(TerminalDestination.PERFORMANCE_ENGINE), perf.action)
+
+        val audit = engine.execute("audit", sampleContext()) as CommandResult.Output
+        assertTrue(audit.lines.any { it.text.contains("SHUNYX SECURITY AUDIT") })
+    }
 }

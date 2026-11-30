@@ -24,7 +24,10 @@ enum class TerminalDestination {
     CYBER_HUD,
     CONTROL_CENTER,
     SYSTEM_STATUS,
-    NOTIFICATIONS
+    NOTIFICATIONS,
+    SECURITY_DASHBOARD,
+    RECOVERY_CENTER,
+    PERFORMANCE_ENGINE
 }
 
 sealed interface TerminalAction {
@@ -170,7 +173,7 @@ class CommandEngine(
             TerminalLine("Type 'help' to view available commands.", EntryTone.SYSTEM)
         )
 
-        fun createDefaultPhase3(): CommandEngine {
+        fun createDefaultPhase4(): CommandEngine {
             lateinit var engine: CommandEngine
             val handlers = listOf(
                 HelpCommandHandler { engine.supportedCommands() },
@@ -197,6 +200,11 @@ class CommandEngine(
                 DndCommandHandler(),
                 AirplaneCommandHandler(),
                 NotificationsCommandHandler(),
+                SecurityCommandHandler(),
+                RecoveryCommandHandler(),
+                PerformanceCommandHandler(),
+                AuditCommandHandler(),
+                EmergencyCommandHandler(),
                 AppsCommandHandler(),
                 ImportCommandHandler(),
                 LaunchCommandHandler(),
@@ -213,8 +221,9 @@ class CommandEngine(
         }
 
         // Backwards-compatible factory aliases
-        fun createDefaultPhase2(): CommandEngine = createDefaultPhase3()
-        fun createDefaultPhase1(): CommandEngine = createDefaultPhase3()
+        fun createDefaultPhase3(): CommandEngine = createDefaultPhase4()
+        fun createDefaultPhase2(): CommandEngine = createDefaultPhase4()
+        fun createDefaultPhase1(): CommandEngine = createDefaultPhase4()
     }
 }
 
@@ -1220,5 +1229,67 @@ private class NotificationsCommandHandler : CommandHandler {
         CommandResult.Action(
             action = TerminalAction.Navigate(TerminalDestination.NOTIFICATIONS),
             lines = listOf(TerminalLine("OPENING CYBER NOTIFICATION CENTER...", EntryTone.ACCENT))
+        )
+}
+
+private class SecurityCommandHandler : CommandHandler {
+    override val name = "security"
+    override val description = "Open Security Engine Dashboard"
+    override fun execute(command: ParsedCommand, context: CommandContext): CommandResult =
+        CommandResult.Action(
+            action = TerminalAction.Navigate(TerminalDestination.SECURITY_DASHBOARD),
+            lines = listOf(TerminalLine("OPENING SHUNYX // SECURITY ENGINE...", EntryTone.ACCENT))
+        )
+}
+
+private class RecoveryCommandHandler : CommandHandler {
+    override val name = "recovery"
+    override val description = "Open Recovery Center"
+    override fun execute(command: ParsedCommand, context: CommandContext): CommandResult =
+        CommandResult.Action(
+            action = TerminalAction.Navigate(TerminalDestination.RECOVERY_CENTER),
+            lines = listOf(TerminalLine("OPENING SHUNYX // RECOVERY CENTER...", EntryTone.WARNING))
+        )
+}
+
+private class PerformanceCommandHandler : CommandHandler {
+    override val name = "performance"
+    override val aliases = listOf("perf")
+    override val description = "Open Performance & Battery Engine"
+    override fun execute(command: ParsedCommand, context: CommandContext): CommandResult =
+        CommandResult.Action(
+            action = TerminalAction.Navigate(TerminalDestination.PERFORMANCE_ENGINE),
+            lines = listOf(TerminalLine("OPENING SHUNYX // PERFORMANCE ENGINE...", EntryTone.ACCENT))
+        )
+}
+
+private class AuditCommandHandler : CommandHandler {
+    override val name = "audit"
+    override val description = "Display live security & power audit summary"
+    override fun execute(command: ParsedCommand, context: CommandContext): CommandResult {
+        val protectedCount = context.managedApps.count { it.isProtected }
+        val policy = context.securitySettings.protectionPolicy
+        return CommandResult.Output(
+            listOf(
+                TerminalLine("SHUNYX SECURITY AUDIT", EntryTone.ACCENT),
+                TerminalLine("Master PIN     : ${if (context.securitySettings.masterPinConfigured) "CONFIGURED" else "NOT SET"}"),
+                TerminalLine("Protected Apps : $protectedCount / ${context.managedApps.size}"),
+                TerminalLine("Bg Session Lock: ${if (policy.lockOnBackground) "ENABLED" else "DISABLED"}"),
+                TerminalLine("Fresh Auth L3  : ${if (policy.requireFreshAuthForCriticalActions) "ENFORCED" else "RELAXED"}"),
+                TerminalLine("Matrix Power   : ${context.preferences.matrixPowerMode.label}"),
+                TerminalLine("Battery Profile: ${if (context.preferences.batterySaverProfileEnabled) "SAVER ACTIVE" else "STANDARD"}"),
+                TerminalLine("Run 'security' for full permission & integrity dashboard.", EntryTone.SYSTEM)
+            )
+        )
+    }
+}
+
+private class EmergencyCommandHandler : CommandHandler {
+    override val name = "emergency"
+    override val description = "Open Emergency Access & Safe Mode"
+    override fun execute(command: ParsedCommand, context: CommandContext): CommandResult =
+        CommandResult.Action(
+            action = TerminalAction.Navigate(TerminalDestination.RECOVERY_CENTER),
+            lines = listOf(TerminalLine("OPENING EMERGENCY ACCESS & RECOVERY...", EntryTone.WARNING))
         )
 }

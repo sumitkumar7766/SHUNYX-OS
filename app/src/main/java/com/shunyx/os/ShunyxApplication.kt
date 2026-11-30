@@ -13,12 +13,17 @@ import com.shunyx.os.data.notifications.NotificationRepository
 import com.shunyx.os.data.preferences.SettingsDataStore
 import com.shunyx.os.data.preferences.SettingsRepository
 import com.shunyx.os.data.security.AndroidKeystoreCredentialRepository
+import com.shunyx.os.data.security.DataStoreSecurityEventRepository
+import com.shunyx.os.data.security.DeviceOwnerFeasibilityEvaluator
+import com.shunyx.os.data.security.PermissionAuditManager
+import com.shunyx.os.data.security.SecurityEventRepository
 import com.shunyx.os.data.system.AndroidSystemControlRepository
 import com.shunyx.os.data.system.AndroidSystemStatusRepository
 import com.shunyx.os.data.system.SystemControlRepository
 import com.shunyx.os.data.system.SystemStatusRepository
 import com.shunyx.os.domain.command.CommandEngine
 import com.shunyx.os.domain.security.PinAuthenticationManager
+import com.shunyx.os.domain.security.SecurityEngine
 import com.shunyx.os.domain.usecase.AppImportUseCase
 import com.shunyx.os.domain.usecase.LaunchAppUseCase
 import com.shunyx.os.domain.usecase.ManageAppSecurityUseCase
@@ -56,8 +61,30 @@ class AppContainer(application: Application) {
         AndroidKeystoreCredentialRepository(appContext)
     }
 
+    val securityEventRepository: SecurityEventRepository by lazy {
+        DataStoreSecurityEventRepository(appContext)
+    }
+
     val pinAuthenticationManager: PinAuthenticationManager by lazy {
         PinAuthenticationManager(credentialRepository)
+    }
+
+    val securityEngine: SecurityEngine by lazy {
+        SecurityEngine(
+            credentialRepository = credentialRepository,
+            pinAuthManager = pinAuthenticationManager,
+            eventRepository = securityEventRepository,
+            managedAppRepository = managedAppRepository,
+            aliasRepository = aliasRepository
+        )
+    }
+
+    val permissionAuditManager: PermissionAuditManager by lazy {
+        PermissionAuditManager(appContext)
+    }
+
+    val deviceOwnerFeasibilityEvaluator: DeviceOwnerFeasibilityEvaluator by lazy {
+        DeviceOwnerFeasibilityEvaluator(appContext)
     }
 
     val discoveryRepository: ApplicationDiscoveryRepository by lazy {

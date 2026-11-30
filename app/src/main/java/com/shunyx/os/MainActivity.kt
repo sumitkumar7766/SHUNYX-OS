@@ -28,6 +28,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         val container = (application as ShunyxApplication).container
-        container.pinAuthenticationManager.clearSession()
+        container.securityEngine.onAppBackgrounded()
     }
 }

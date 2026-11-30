@@ -15,7 +15,9 @@ import com.shunyx.os.domain.model.AppAlias
 import com.shunyx.os.domain.model.ClockFormatMode
 import com.shunyx.os.domain.model.DiscoveryResult
 import com.shunyx.os.domain.model.ManagedApp
+import com.shunyx.os.domain.model.MatrixPowerMode
 import com.shunyx.os.domain.model.PinHashRecord
+import com.shunyx.os.domain.model.ProtectionPolicyConfig
 import com.shunyx.os.domain.model.SecurityPolicy
 import com.shunyx.os.domain.model.SecuritySettings
 import com.shunyx.os.domain.model.SystemActionResult
@@ -24,6 +26,7 @@ import com.shunyx.os.domain.model.SystemSettingsTarget
 import com.shunyx.os.domain.model.SystemStatusSnapshot
 import com.shunyx.os.domain.model.TerminalFontSize
 import com.shunyx.os.domain.model.UserPreferences
+import com.shunyx.os.domain.model.VaultIntegrityStatus
 import com.shunyx.os.domain.security.PinAuthenticationManager
 import com.shunyx.os.domain.security.SecureCredentialRepository
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +62,10 @@ class TerminalViewModelTest {
         override suspend fun setShowSystemApps(show: Boolean) { flow.value = flow.value.copy(showSystemApps = show) }
         override suspend fun setTerminalHistoryEnabled(enabled: Boolean) { flow.value = flow.value.copy(terminalHistoryEnabled = enabled) }
         override suspend fun setTerminalSuggestionsEnabled(enabled: Boolean) { flow.value = flow.value.copy(terminalSuggestionsEnabled = enabled) }
+        override suspend fun setHideSensitiveNotifications(hide: Boolean) { flow.value = flow.value.copy(hideSensitiveNotifications = hide) }
+        override suspend fun setImmersiveModeEnabled(enabled: Boolean) { flow.value = flow.value.copy(immersiveModeEnabled = enabled) }
+        override suspend fun setMatrixPowerMode(mode: MatrixPowerMode) { flow.value = flow.value.copy(matrixPowerMode = mode) }
+        override suspend fun setBatterySaverProfileEnabled(enabled: Boolean) { flow.value = flow.value.copy(batterySaverProfileEnabled = enabled) }
     }
 
     private class FakeSystemStatusRepository : SystemStatusRepository {
@@ -110,14 +117,18 @@ class TerminalViewModelTest {
 
     private class FakeCredRepo : SecureCredentialRepository {
         override val securitySettingsFlow: StateFlow<SecuritySettings> = MutableStateFlow(SecuritySettings())
+        override val vaultIntegrityFlow: StateFlow<VaultIntegrityStatus> = MutableStateFlow(VaultIntegrityStatus.HEALTHY)
         override suspend fun getMasterPinRecord(): PinHashRecord? = null
         override suspend fun saveMasterPinRecord(record: PinHashRecord) {}
         override suspend fun clearMasterPinRecord() {}
         override suspend fun getAppPinRecord(packageName: String): PinHashRecord? = null
+        override suspend fun getAllAppPinRecords(): Map<String, PinHashRecord> = emptyMap()
         override suspend fun saveAppPinRecord(packageName: String, record: PinHashRecord) {}
         override suspend fun removeAppPinRecord(packageName: String) {}
         override suspend fun clearAllAppPinRecords() {}
         override suspend fun updatePolicy(policy: SecurityPolicy) {}
+        override suspend fun updateProtectionPolicy(protectionPolicy: ProtectionPolicyConfig) {}
+        override suspend fun resetSecurityVault() {}
         override suspend fun getRemainingCooldownSeconds(packageName: String, nowMillis: Long) = 0L
     }
 

@@ -69,6 +69,9 @@ fun SettingsScreen(
     onClearTerminalHistory: () -> Unit,
     onOpenControlCenter: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenSecurityDashboard: () -> Unit,
+    onOpenRecoveryCenter: () -> Unit,
+    onOpenPerformanceEngine: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -146,6 +149,20 @@ fun SettingsScreen(
                         onClick = viewModel::openMasterPinFlow,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CyberButton(
+                            text = "SECURITY ENGINE",
+                            onClick = onOpenSecurityDashboard,
+                            modifier = Modifier.weight(1f)
+                        )
+                        CyberButton(
+                            text = "RECOVERY",
+                            accentColor = colors.warning,
+                            onClick = onOpenRecoveryCenter,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
                     CyberDivider()
@@ -257,7 +274,7 @@ fun SettingsScreen(
                 CyberCard(contentPadding = PaddingValues(14.dp)) {
                     InfoRow(
                         label = "SHUNYX OS VERSION",
-                        value = "v${BuildConfig.VERSION_NAME} • PHASE 02"
+                        value = "v${BuildConfig.VERSION_NAME} • CYBER CORE"
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     CyberDivider()
@@ -356,6 +373,12 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    CyberButton(
+                        text = "PERFORMANCE & BATTERY ENGINE",
+                        onClick = onOpenPerformanceEngine,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 

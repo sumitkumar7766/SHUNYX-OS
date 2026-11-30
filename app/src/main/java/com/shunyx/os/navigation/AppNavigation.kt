@@ -50,6 +50,10 @@ import com.shunyx.os.feature.hud.CyberHudScreen
 import com.shunyx.os.feature.hud.CyberHudViewModel
 import com.shunyx.os.feature.notifications.NotificationsScreen
 import com.shunyx.os.feature.notifications.NotificationsViewModel
+import com.shunyx.os.feature.security.PerformanceScreen
+import com.shunyx.os.feature.security.RecoveryCenterScreen
+import com.shunyx.os.feature.security.SecurityDashboardScreen
+import com.shunyx.os.feature.security.SecurityViewModel
 import com.shunyx.os.feature.settings.AboutScreen
 import com.shunyx.os.feature.settings.SettingsScreen
 import com.shunyx.os.feature.settings.SettingsViewModel
@@ -196,6 +200,19 @@ fun ShunyxRootApp(
         }
     )
 
+    val securityViewModel: SecurityViewModel = viewModel(
+        factory = remember(container) {
+            SecurityViewModel.Factory(
+                securityEngine = container.securityEngine,
+                managedAppRepository = container.managedAppRepository,
+                settingsRepository = container.settingsRepository,
+                systemControlRepository = container.systemControlRepository,
+                permissionAuditManager = container.permissionAuditManager,
+                deviceOwnerFeasibilityEvaluator = container.deviceOwnerFeasibilityEvaluator
+            )
+        }
+    )
+
     val appsUiState by appsViewModel.uiState.collectAsStateWithLifecycle()
 
     val dispatchTerminalAction: (TerminalAction) -> Unit = remember(
@@ -218,6 +235,15 @@ fun ShunyxRootApp(
                             launchSingleTop = true
                         }
                         TerminalDestination.NOTIFICATIONS -> navController.navigate(Screen.Notifications.route) {
+                            launchSingleTop = true
+                        }
+                        TerminalDestination.SECURITY_DASHBOARD -> navController.navigate(Screen.SecurityDashboard.route) {
+                            launchSingleTop = true
+                        }
+                        TerminalDestination.RECOVERY_CENTER -> navController.navigate(Screen.RecoveryCenter.route) {
+                            launchSingleTop = true
+                        }
+                        TerminalDestination.PERFORMANCE_ENGINE -> navController.navigate(Screen.PerformanceEngine.route) {
                             launchSingleTop = true
                         }
                     }
@@ -257,7 +283,11 @@ fun ShunyxRootApp(
 
     ProvideCyberHaptics(enabled = preferences.hapticFeedbackEnabled) {
         Box(modifier = modifier.fillMaxSize()) {
-            MatrixBackground(enabled = preferences.matrixEnabled)
+            MatrixBackground(
+                enabled = preferences.matrixEnabled,
+                powerMode = preferences.matrixPowerMode,
+                batterySaverProfile = preferences.batterySaverProfileEnabled
+            )
 
             Scaffold(
                 containerColor = Color.Transparent,
@@ -358,7 +388,44 @@ fun ShunyxRootApp(
                             onOpenControlCenter = { navigateToTopLevel(Screen.ControlCenter.route) },
                             onOpenNotifications = {
                                 navController.navigate(Screen.Notifications.route) { launchSingleTop = true }
+                            },
+                            onOpenSecurityDashboard = {
+                                navController.navigate(Screen.SecurityDashboard.route) { launchSingleTop = true }
+                            },
+                            onOpenRecoveryCenter = {
+                                navController.navigate(Screen.RecoveryCenter.route) { launchSingleTop = true }
+                            },
+                            onOpenPerformanceEngine = {
+                                navController.navigate(Screen.PerformanceEngine.route) { launchSingleTop = true }
                             }
+                        )
+                    }
+
+                    composable(Screen.SecurityDashboard.route) {
+                        SecurityDashboardScreen(
+                            viewModel = securityViewModel,
+                            onBack = { navController.popBackStack() },
+                            onOpenRecovery = {
+                                navController.navigate(Screen.RecoveryCenter.route) { launchSingleTop = true }
+                            },
+                            onOpenPerformance = {
+                                navController.navigate(Screen.PerformanceEngine.route) { launchSingleTop = true }
+                            }
+                        )
+                    }
+
+                    composable(Screen.RecoveryCenter.route) {
+                        RecoveryCenterScreen(
+                            viewModel = securityViewModel,
+                            onBack = { navController.popBackStack() },
+                            onOpenAppsManager = { navigateToTopLevel(Screen.Apps.route) }
+                        )
+                    }
+
+                    composable(Screen.PerformanceEngine.route) {
+                        PerformanceScreen(
+                            viewModel = securityViewModel,
+                            onBack = { navController.popBackStack() }
                         )
                     }
 

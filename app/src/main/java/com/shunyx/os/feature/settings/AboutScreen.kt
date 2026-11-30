@@ -69,7 +69,7 @@ fun AboutScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "v${BuildConfig.VERSION_NAME} (CYBER CORE — PHASE 01)",
+                            text = "v${BuildConfig.VERSION_NAME} (CYBER CORE)",
                             style = MaterialTheme.typography.labelLarge,
                             color = colors.textPrimary,
                             textAlign = TextAlign.Center
@@ -111,11 +111,13 @@ fun AboutScreen(
                 CyberCard(contentPadding = PaddingValues(14.dp)) {
                     RoadmapRow("Phase 1", "Cyber Core, Theme, Telemetry, Terminal", "ACTIVE", true)
                     Spacer(modifier = Modifier.height(8.dp))
-                    RoadmapRow("Phase 2", "App Import, Custom Commands & App Lock", "PLANNED", false)
+                    RoadmapRow("Phase 2", "App Import, Custom Commands & App Lock", "ACTIVE", true)
                     Spacer(modifier = Modifier.height(8.dp))
-                    RoadmapRow("Phase 3", "Navbar & Notification Control", "PLANNED", false)
+                    RoadmapRow("Phase 3", "Cyber HUD, Control Center & Notifications", "ACTIVE", true)
                     Spacer(modifier = Modifier.height(8.dp))
-                    RoadmapRow("Phase 4–5", "Advanced Isolation & Policy Controls", "PLANNED", false)
+                    RoadmapRow("Phase 4", "Security Engine, Recovery & Battery Saver", "ACTIVE", true)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    RoadmapRow("Phase 5", "QA, Compatibility & Release Handover", "ACTIVE", true)
                 }
             }
         }

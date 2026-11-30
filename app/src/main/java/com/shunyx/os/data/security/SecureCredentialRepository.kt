@@ -4,8 +4,10 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import com.shunyx.os.domain.model.PinHashRecord
+import com.shunyx.os.domain.model.ProtectionPolicyConfig
 import com.shunyx.os.domain.model.SecurityPolicy
 import com.shunyx.os.domain.model.SecuritySettings
+import com.shunyx.os.domain.model.VaultIntegrityStatus
 import com.shunyx.os.domain.security.SecureCredentialRepository
 import com.shunyx.os.domain.security.SecurityPolicyManager
 import java.io.File
@@ -26,8 +28,7 @@ import org.json.JSONObject
 
 /**
  * AndroidKeyStore-backed AES-256-GCM encrypted security vault stored in app-private filesDir.
- * Stores only salted PBKDF2-HMAC-SHA256 verification hashes, salts, and lockout metadata —
- * never plaintext PINs and never in normal DataStore preferences.
+ * Detects vault corruption or unsupported versions explicitly without silently resetting security.
  */
 class AndroidKeystoreCredentialRepository(
     context: Context
@@ -39,6 +40,9 @@ class AndroidKeystoreCredentialRepository(
 
     private val _securitySettingsFlow = MutableStateFlow(SecuritySettings())
     override val securitySettingsFlow: StateFlow<SecuritySettings> = _securitySettingsFlow.asStateFlow()
+
+    private val _vaultIntegrityFlow = MutableStateFlow(VaultIntegrityStatus.HEALTHY)
+    override val vaultIntegrityFlow: StateFlow<VaultIntegrityStatus> = _vaultIntegrityFlow.asStateFlow()
 
     @Volatile
     private var cachedVault: VaultState? = null
@@ -74,6 +78,10 @@ class AndroidKeystoreCredentialRepository(
         loadVaultLocked().appRecords[packageName]
     }
 
+    override suspend fun getAllAppPinRecords(): Map<String, PinHashRecord> = mutex.withLock {
+        loadVaultLocked().appRecords
+    }
+
     override suspend fun saveAppPinRecord(packageName: String, record: PinHashRecord) = mutex.withLock {
         val current = loadVaultLocked()
         val nextMap = current.appRecords.toMutableMap().apply { put(packageName, record) }
@@ -99,23 +107,57 @@ class AndroidKeystoreCredentialRepository(
         _securitySettingsFlow.value = updatedSettings
     }
 
+    override suspend fun updateProtectionPolicy(protectionPolicy: ProtectionPolicyConfig) = mutex.withLock {
+        val current = loadVaultLocked()
+        val updatedSettings = current.settings.copy(protectionPolicy = protectionPolicy)
+        saveVaultLocked(current.copy(settings = updatedSettings))
+        _securitySettingsFlow.value = updatedSettings
+    }
+
+    override suspend fun resetSecurityVault() = mutex.withLock {
+        val fresh = VaultState()
+        withContext(Dispatchers.IO) {
+            if (vaultFile.exists()) {
+                vaultFile.delete()
+            }
+        }
+        saveVaultLocked(fresh)
+        _vaultIntegrityFlow.value = VaultIntegrityStatus.HEALTHY
+        _securitySettingsFlow.value = fresh.settings
+    }
+
     override suspend fun getRemainingCooldownSeconds(packageName: String, nowMillis: Long): Long =
         mutex.withLock {
             val record = loadVaultLocked().appRecords[packageName] ?: return@withLock 0L
-            policyManager.remainingLockoutSeconds(record, nowMillis)
+            val maxSec = loadVaultLocked().settings.policy.maxCooldownSeconds
+            policyManager.remainingLockoutSeconds(record, nowMillis, maxSec)
         }
 
     private suspend fun loadVaultLocked(): VaultState = withContext(Dispatchers.IO) {
         cachedVault?.let { return@withContext it }
         if (!vaultFile.exists()) {
+            _vaultIntegrityFlow.value = VaultIntegrityStatus.HEALTHY
             return@withContext VaultState().also { cachedVault = it }
         }
-        val state = runCatching {
+        val state = try {
             val bytes = vaultFile.readBytes()
             val plain = decrypt(bytes)
-            decodeVault(String(plain, Charsets.UTF_8))
-        }.getOrElse {
-            VaultState()
+            val decoded = decodeVault(String(plain, Charsets.UTF_8))
+            if (decoded.settings.configurationVersion > CURRENT_VAULT_VERSION) {
+                _vaultIntegrityFlow.value = VaultIntegrityStatus.UNKNOWN_VERSION
+            } else {
+                _vaultIntegrityFlow.value = VaultIntegrityStatus.HEALTHY
+            }
+            decoded
+        } catch (_: Exception) {
+            // Do NOT silently return an unauthenticated clean state on corruption!
+            _vaultIntegrityFlow.value = VaultIntegrityStatus.CORRUPTED_VAULT
+            VaultState(
+                settings = SecuritySettings(
+                    masterPinConfigured = true,
+                    securityEnabled = true
+                )
+            )
         }
         cachedVault = state
         state
@@ -179,7 +221,7 @@ class AndroidKeystoreCredentialRepository(
 
     private fun encodeVault(state: VaultState): String {
         val root = JSONObject()
-        root.put("version", state.settings.configurationVersion)
+        root.put("version", CURRENT_VAULT_VERSION)
         root.put("securityEnabled", state.settings.securityEnabled)
         root.put("masterConfigured", state.masterRecord != null)
         root.put(
@@ -193,6 +235,18 @@ class AndroidKeystoreCredentialRepository(
                 put("maxPinLength", state.settings.policy.maxPinLength)
             }
         )
+        root.put(
+            "protectionPolicy",
+            JSONObject().apply {
+                val p = state.settings.protectionPolicy
+                put("requirePin", p.requirePinForProtectedApps)
+                put("requireMaster", p.requireMasterForSecurityChanges)
+                put("requireFresh", p.requireFreshAuthForCriticalActions)
+                put("lockOnBg", p.lockOnBackground)
+                put("eventLogging", p.securityEventLoggingEnabled)
+                put("emergencyVisible", p.emergencyRecoveryVisible)
+            }
+        )
         state.masterRecord?.let { root.put("master", encodeRecord(it)) }
         val appsJson = JSONObject()
         state.appRecords.forEach { (pkg, record) ->
@@ -204,6 +258,7 @@ class AndroidKeystoreCredentialRepository(
 
     private fun decodeVault(raw: String): VaultState {
         val root = JSONObject(raw)
+        val version = root.optInt("version", 1)
         val policyJson = root.optJSONObject("policy")
         val policy = if (policyJson != null) {
             SecurityPolicy(
@@ -217,6 +272,20 @@ class AndroidKeystoreCredentialRepository(
         } else {
             SecurityPolicy()
         }
+        val protJson = root.optJSONObject("protectionPolicy")
+        val protectionPolicy = if (protJson != null) {
+            ProtectionPolicyConfig(
+                requirePinForProtectedApps = protJson.optBoolean("requirePin", true),
+                requireMasterForSecurityChanges = protJson.optBoolean("requireMaster", true),
+                requireFreshAuthForCriticalActions = protJson.optBoolean("requireFresh", true),
+                lockOnBackground = protJson.optBoolean("lockOnBg", true),
+                securityEventLoggingEnabled = protJson.optBoolean("eventLogging", true),
+                emergencyRecoveryVisible = protJson.optBoolean("emergencyVisible", true)
+            )
+        } else {
+            ProtectionPolicyConfig()
+        }
+
         val master = root.optJSONObject("master")?.let { decodeRecord(it) }
         val appsJson = root.optJSONObject("apps") ?: JSONObject()
         val apps = buildMap {
@@ -230,7 +299,8 @@ class AndroidKeystoreCredentialRepository(
             masterPinConfigured = master != null,
             securityEnabled = root.optBoolean("securityEnabled", true),
             policy = policy,
-            configurationVersion = root.optInt("version", 1)
+            protectionPolicy = protectionPolicy,
+            configurationVersion = version
         )
         return VaultState(
             settings = settings,
@@ -272,5 +342,6 @@ class AndroidKeystoreCredentialRepository(
         private const val KEY_ALIAS = "shunyx_vault_master_key"
         private const val VAULT_FILE_NAME = "shunyx_security_vault.enc"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val CURRENT_VAULT_VERSION = 2
     }
 }

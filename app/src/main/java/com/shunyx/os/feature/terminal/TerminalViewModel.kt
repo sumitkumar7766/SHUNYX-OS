@@ -275,8 +275,16 @@ class TerminalViewModel(
             lines = lines
         )
         entriesFlow.update { current ->
-            if (historyEnabled) current + entry else listOf(entry)
+            if (historyEnabled) {
+                (current + entry).takeLast(MAX_TERMINAL_ENTRIES)
+            } else {
+                listOf(entry)
+            }
         }
+    }
+
+    companion object {
+        const val MAX_TERMINAL_ENTRIES = 150
     }
 
     private data class TerminalContextData(

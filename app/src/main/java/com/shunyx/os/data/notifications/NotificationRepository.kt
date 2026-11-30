@@ -50,8 +50,12 @@ object NotificationRepository {
     }
 
     fun setNotifications(items: List<CyberNotificationItem>) {
-        _notifications.value = items.sortedByDescending { it.postTimeMillis }
+        _notifications.value = items
+            .sortedByDescending { it.postTimeMillis }
+            .take(MAX_NOTIFICATIONS)
     }
+
+    const val MAX_NOTIFICATIONS = 50
 
     fun dismissNotification(key: String) {
         dismissDelegate?.invoke(key)
