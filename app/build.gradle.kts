@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.shunyx.os"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.shunyx.os"

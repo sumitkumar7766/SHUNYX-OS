@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.shunyx.os.data.apps.AliasRepository
 import com.shunyx.os.data.apps.ManagedAppRepository
 import com.shunyx.os.data.preferences.SettingsRepository
-import com.shunyx.os.data.security.SecureCredentialRepository
 import com.shunyx.os.data.system.SystemStatusRepository
 import com.shunyx.os.domain.model.ClockFormatMode
 import com.shunyx.os.domain.model.DeviceStatus
@@ -16,6 +15,7 @@ import com.shunyx.os.domain.model.SetupPinResult
 import com.shunyx.os.domain.model.TerminalFontSize
 import com.shunyx.os.domain.model.UserPreferences
 import com.shunyx.os.domain.security.PinAuthenticationManager
+import com.shunyx.os.domain.security.SecureCredentialRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
