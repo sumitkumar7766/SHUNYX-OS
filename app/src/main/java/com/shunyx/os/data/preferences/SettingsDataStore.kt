@@ -34,6 +34,7 @@ interface SettingsRepository {
     suspend fun setImmersiveModeEnabled(enabled: Boolean)
     suspend fun setMatrixPowerMode(mode: MatrixPowerMode)
     suspend fun setBatterySaverProfileEnabled(enabled: Boolean)
+    suspend fun setOperatorIdentityName(name: String)
 }
 
 class SettingsDataStore(
@@ -52,6 +53,7 @@ class SettingsDataStore(
         val IMMERSIVE_MODE_ENABLED = booleanPreferencesKey("immersive_mode_enabled")
         val MATRIX_POWER_MODE = stringPreferencesKey("matrix_power_mode")
         val BATTERY_SAVER_PROFILE = booleanPreferencesKey("battery_saver_profile")
+        val OPERATOR_IDENTITY_NAME = stringPreferencesKey("operator_identity_name")
     }
 
     override val preferencesFlow: Flow<UserPreferences> =
@@ -84,7 +86,8 @@ class SettingsDataStore(
                         raw = prefs[Keys.MATRIX_POWER_MODE],
                         fallback = MatrixPowerMode.LOW
                     ),
-                    batterySaverProfileEnabled = prefs[Keys.BATTERY_SAVER_PROFILE] ?: false
+                    batterySaverProfileEnabled = prefs[Keys.BATTERY_SAVER_PROFILE] ?: false,
+                    operatorIdentityName = prefs[Keys.OPERATOR_IDENTITY_NAME] ?: ""
                 )
             }
 
@@ -151,6 +154,12 @@ class SettingsDataStore(
     override suspend fun setBatterySaverProfileEnabled(enabled: Boolean) {
         context.shunyxPreferencesDataStore.edit { prefs ->
             prefs[Keys.BATTERY_SAVER_PROFILE] = enabled
+        }
+    }
+
+    override suspend fun setOperatorIdentityName(name: String) {
+        context.shunyxPreferencesDataStore.edit { prefs ->
+            prefs[Keys.OPERATOR_IDENTITY_NAME] = name.trim()
         }
     }
 

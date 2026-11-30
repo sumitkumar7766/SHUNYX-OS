@@ -2,6 +2,7 @@ package com.shunyx.os.navigation
 
 sealed class Screen(val route: String) {
     data object Home : Screen("home")
+    data object Files : Screen("files")
     data object Terminal : Screen("terminal")
     data object Apps : Screen("apps")
     data object CyberHud : Screen("hud")

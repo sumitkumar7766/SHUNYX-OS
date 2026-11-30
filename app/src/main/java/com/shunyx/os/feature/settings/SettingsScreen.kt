@@ -1,5 +1,9 @@
 package com.shunyx.os.feature.settings
 
+import android.app.role.RoleManager
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,8 +38,12 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +57,7 @@ import com.shunyx.os.BuildConfig
 import com.shunyx.os.core.theme.ShunyxTheme
 import com.shunyx.os.domain.model.ClockFormatMode
 import com.shunyx.os.domain.model.TerminalFontSize
+import com.shunyx.os.ui.components.CommandField
 import com.shunyx.os.ui.components.CyberButton
 import com.shunyx.os.ui.components.CyberCard
 import com.shunyx.os.ui.components.CyberConfirmationDialog
@@ -78,6 +87,7 @@ fun SettingsScreen(
     val prefs = uiState.preferences
     val security = uiState.securitySettings
     val colors = ShunyxTheme.colors
+    val context = LocalContext.current
 
     Column(modifier = modifier.fillMaxSize()) {
         CyberTopBar(
@@ -132,6 +142,55 @@ fun SettingsScreen(
             }
 
             item {
+                SectionHeader(title = "DEFAULT LAUNCHER", trailing = "HOME ROLE")
+            }
+
+            item {
+                CyberCard(contentPadding = PaddingValues(14.dp)) {
+                    Text(
+                        text = "Set SHUNYX OS as your mobile device's default home launcher.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    CyberButton(
+                        text = "SET AS DEFAULT LAUNCHER",
+                        onClick = {
+                            val opened = runCatching {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    val roleManager = context.getSystemService(RoleManager::class.java)
+                                    if (roleManager != null &&
+                                        roleManager.isRoleAvailable(RoleManager.ROLE_HOME) &&
+                                        !roleManager.isRoleHeld(RoleManager.ROLE_HOME)
+                                    ) {
+                                        context.startActivity(
+                                            roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                } else {
+                                    false
+                                }
+                            }.getOrDefault(false)
+
+                            if (!opened) {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_HOME_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            item {
                 SectionHeader(title = "APP SECURITY", trailing = "KEYSTORE + PBKDF2")
             }
 
@@ -161,6 +220,42 @@ fun SettingsScreen(
                             accentColor = colors.warning,
                             onClick = onOpenRecoveryCenter,
                             modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    CyberDivider()
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    var identityDraft by remember(prefs.operatorIdentityName) {
+                        mutableStateOf(prefs.operatorIdentityName)
+                    }
+                    Text(
+                        text = "Operator Identity Name",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = "If set, locked apps ask 'What is your name?' before the PIN keypad.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CommandField(
+                            value = identityDraft,
+                            onValueChange = { identityDraft = it },
+                            placeholder = "Enter your name...",
+                            fieldDescription = "Operator identity name",
+                            modifier = Modifier.weight(1f)
+                        )
+                        CyberButton(
+                            text = "SAVE",
+                            onClick = { viewModel.setOperatorIdentityName(identityDraft) }
                         )
                     }
 
@@ -303,6 +398,42 @@ fun SettingsScreen(
                         labelOf = { it.label },
                         onSelect = viewModel::setClockFormatMode
                     )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    CyberDivider()
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    var identityDraft by remember(prefs.operatorIdentityName) {
+                        mutableStateOf(prefs.operatorIdentityName)
+                    }
+                    Text(
+                        text = "Operator Identity Name",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = "If set, locked apps ask 'What is your name?' before the PIN keypad.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CommandField(
+                            value = identityDraft,
+                            onValueChange = { identityDraft = it },
+                            placeholder = "Enter your name...",
+                            fieldDescription = "Operator identity name",
+                            modifier = Modifier.weight(1f)
+                        )
+                        CyberButton(
+                            text = "SAVE",
+                            onClick = { viewModel.setOperatorIdentityName(identityDraft) }
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
                     CyberDivider()
@@ -470,6 +601,7 @@ fun SettingsScreen(
 @Composable
 private fun InfoRow(label: String, value: String) {
     val colors = ShunyxTheme.colors
+    val context = LocalContext.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -504,6 +636,7 @@ private fun SwitchPreferenceRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     val colors = ShunyxTheme.colors
+    val context = LocalContext.current
     val triggerHaptic = rememberCyberHapticAction()
     Row(
         modifier = Modifier
@@ -547,6 +680,7 @@ private fun <T> SegmentedSelector(
     onSelect: (T) -> Unit
 ) {
     val colors = ShunyxTheme.colors
+    val context = LocalContext.current
     val triggerHaptic = rememberCyberHapticAction()
     Row(
         modifier = Modifier.fillMaxWidth(),

@@ -18,16 +18,19 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalTextInputService
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shunyx.os.core.theme.ShunyxTheme
 import com.shunyx.os.domain.command.TerminalAction
+import com.shunyx.os.ui.components.CyberKeyboard
 import com.shunyx.os.ui.components.CyberTopBar
 import com.shunyx.os.ui.components.StatusIndicator
 import com.shunyx.os.ui.components.TerminalPanel
@@ -124,19 +127,40 @@ fun TerminalScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            CommandInput(
-                inputText = uiState.inputText,
-                suggestionsEnabled = uiState.suggestionsEnabled,
-                aliasSuggestions = uiState.aliases.filter { it.enabled }.map { it.alias },
-                onInputChange = viewModel::onInputChange,
-                onExecute = {
-                    viewModel.executeCommand(
-                        systemIs24Hour = DateFormat.is24HourFormat(context)
-                    )
+            @Suppress("DEPRECATION")
+            CompositionLocalProvider(LocalTextInputService provides null) {
+                CommandInput(
+                    inputText = uiState.inputText,
+                    suggestionsEnabled = uiState.suggestionsEnabled,
+                    aliasSuggestions = uiState.aliases.filter { it.enabled }.map { it.alias },
+                    onInputChange = viewModel::onInputChange,
+                    onExecute = {
+                        viewModel.executeCommand(
+                            systemIs24Hour = DateFormat.is24HourFormat(context)
+                        )
+                    },
+                    onQuickCommand = { cmd ->
+                        viewModel.executeCommand(
+                            rawCommand = cmd,
+                            systemIs24Hour = DateFormat.is24HourFormat(context)
+                        )
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            CyberKeyboard(
+                onCharacter = { ch ->
+                    viewModel.onInputChange(uiState.inputText + ch)
                 },
-                onQuickCommand = { cmd ->
+                onBackspace = {
+                    if (uiState.inputText.isNotEmpty()) {
+                        viewModel.onInputChange(uiState.inputText.dropLast(1))
+                    }
+                },
+                onEnter = {
                     viewModel.executeCommand(
-                        rawCommand = cmd,
                         systemIs24Hour = DateFormat.is24HourFormat(context)
                     )
                 }

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -232,6 +233,12 @@ fun AppsScreen(
                     showSystemApps = uiState.showSystemApps,
                     onToggleSystemApps = viewModel::toggleShowSystemApps,
                     onBulkImport = viewModel::openBulkImport
+                )
+            } else if (uiState.managedApps.isNotEmpty()) {
+                CyberButton(
+                    text = "LOCK ALL APPS (1-TIME PIN + ID)",
+                    onClick = viewModel::openLockAllApps,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
@@ -774,6 +781,7 @@ fun AppsModalHost(
             CyberPinGateDialog(
                 targetTitle = modal.app.appName,
                 authResult = modal.authResult,
+                expectedIdentityName = uiState.operatorIdentityName,
                 showRecoveryOption = true,
                 onSubmitPin = { pin -> viewModel.submitLaunchPin(modal.app, pin) },
                 onRecoverWithMaster = { viewModel.startPinRecoveryFromGate(modal.app) },
@@ -851,6 +859,100 @@ fun AppsModalHost(
                 onDeleteAlias = viewModel::deleteAlias,
                 onDismiss = viewModel::dismissModal
             )
+        }
+
+        is AppsModalState.LockAllApps -> {
+            LockAllAppsDialog(
+                initialIdentityName = modal.initialIdentityName,
+                errorMessage = modal.error,
+                onConfirm = { identity, pin, confirmPin ->
+                    viewModel.confirmLockAllApps(identity, pin, confirmPin)
+                },
+                onDismiss = viewModel::dismissModal
+            )
+        }
+    }
+}
+
+@Composable
+private fun LockAllAppsDialog(
+    initialIdentityName: String,
+    errorMessage: String?,
+    onConfirm: (identityName: String, pin: String, confirmPin: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = ShunyxTheme.colors
+    val typography = MaterialTheme.typography
+    var identityName by remember(initialIdentityName) { mutableStateOf(initialIdentityName) }
+    var pin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+
+    Dialog(onDismissRequest = onDismiss) {
+        CyberCard(
+            modifier = Modifier.fillMaxWidth(),
+            borderColor = colors.cyberGreen
+        ) {
+            Text(
+                text = "LOCK ALL APPS",
+                style = typography.titleMedium,
+                color = colors.cyberGreen
+            )
+            Text(
+                text = "Set one Identity Proof name and one PIN for all imported apps.",
+                style = typography.bodySmall,
+                color = colors.textSecondary
+            )
+            OutlinedTextField(
+                value = identityName,
+                onValueChange = { identityName = it },
+                label = { Text("Identity Proof (Your Name)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = pin,
+                onValueChange = { next ->
+                    if (next.all { it.isDigit() } && next.length <= 8) {
+                        pin = next
+                    }
+                },
+                label = { Text("Enter PIN (4-8 digits)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = confirmPin,
+                onValueChange = { next ->
+                    if (next.all { it.isDigit() } && next.length <= 8) {
+                        confirmPin = next
+                    }
+                },
+                label = { Text("Confirm PIN") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (!errorMessage.isNullOrBlank()) {
+                Text(
+                    text = errorMessage,
+                    style = typography.bodySmall,
+                    color = colors.error
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CyberButton(
+                    text = "CANCEL",
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
+                )
+                CyberButton(
+                    text = "LOCK ALL",
+                    onClick = { onConfirm(identityName, pin, confirmPin) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }

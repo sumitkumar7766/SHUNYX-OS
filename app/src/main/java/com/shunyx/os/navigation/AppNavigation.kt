@@ -1,12 +1,25 @@
 package com.shunyx.os.navigation
 
 import android.app.Activity
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Home
@@ -40,6 +53,7 @@ import com.shunyx.os.domain.model.SystemPermissionType
 import com.shunyx.os.domain.model.UserPreferences
 import com.shunyx.os.feature.apps.AppsModalHost
 import com.shunyx.os.feature.apps.AppsScreen
+import com.shunyx.os.feature.files.FilesScreen
 import com.shunyx.os.feature.apps.AppsTab
 import com.shunyx.os.feature.apps.AppsViewModel
 import com.shunyx.os.feature.controls.ControlCenterScreen
@@ -60,6 +74,7 @@ import com.shunyx.os.feature.settings.SettingsViewModel
 import com.shunyx.os.feature.system.SystemStatusScreen
 import com.shunyx.os.feature.terminal.TerminalScreen
 import com.shunyx.os.feature.terminal.TerminalViewModel
+import com.shunyx.os.ui.components.Cyber3DBackdrop
 import com.shunyx.os.ui.components.CyberBottomBar
 import com.shunyx.os.ui.components.CyberNavDestinationItem
 import com.shunyx.os.ui.components.MatrixBackground
@@ -96,7 +111,6 @@ fun ShunyxRootApp(
         listOf(
             CyberNavDestinationItem(Screen.Home.route, "Core", Icons.Outlined.Home),
             CyberNavDestinationItem(Screen.Terminal.route, "Term", Icons.Outlined.Terminal),
-            CyberNavDestinationItem(Screen.Apps.route, "Apps", Icons.Outlined.Apps),
             CyberNavDestinationItem(Screen.CyberHud.route, "HUD", Icons.Outlined.MonitorHeart),
             CyberNavDestinationItem(Screen.ControlCenter.route, "Ctrl", Icons.Outlined.Tune),
             CyberNavDestinationItem(Screen.Settings.route, "Sets", Icons.Outlined.Settings)
@@ -237,6 +251,9 @@ fun ShunyxRootApp(
                         TerminalDestination.NOTIFICATIONS -> navController.navigate(Screen.Notifications.route) {
                             launchSingleTop = true
                         }
+                        TerminalDestination.FILES -> navController.navigate(Screen.Files.route) {
+                            launchSingleTop = true
+                        }
                         TerminalDestination.SECURITY_DASHBOARD -> navController.navigate(Screen.SecurityDashboard.route) {
                             launchSingleTop = true
                         }
@@ -255,7 +272,7 @@ fun ShunyxRootApp(
                     navigateToTopLevel(Screen.Apps.route)
                 }
                 TerminalAction.OpenBulkImport -> appsViewModel.openBulkImport()
-                is TerminalAction.LaunchApp -> appsViewModel.requestLaunch(action.app)
+                is TerminalAction.LaunchApp -> appsViewModel.requestTerminalLaunch(action.app)
                 is TerminalAction.LockApp -> appsViewModel.requestEnableProtection(action.app)
                 is TerminalAction.UnlockApp -> appsViewModel.requestDisableProtection(action.app)
                 is TerminalAction.RemoveApp -> appsViewModel.requestRemoveApp(action.app)
@@ -288,7 +305,32 @@ fun ShunyxRootApp(
                 powerMode = preferences.matrixPowerMode,
                 batterySaverProfile = preferences.batterySaverProfileEnabled
             )
+            Cyber3DBackdrop(
+                enabled = preferences.matrixEnabled,
+                batterySaverProfile = preferences.batterySaverProfileEnabled
+            )
 
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .align(Alignment.TopCenter)
+                    .pointerInput(currentRoute) {
+                        var totalDrag = 0f
+                        detectVerticalDragGestures(
+                            onDragStart = { totalDrag = 0f },
+                            onVerticalDrag = { _, dragAmount ->
+                                if (dragAmount > 0f) {
+                                    totalDrag += dragAmount
+                                    if (totalDrag > 36f && currentRoute != Screen.ControlCenter.route) {
+                                        totalDrag = 0f
+                                        navigateToTopLevel(Screen.ControlCenter.route)
+                                    }
+                                }
+                            }
+                        )
+                    }
+            )
             Scaffold(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -305,6 +347,24 @@ fun ShunyxRootApp(
                 NavHost(
                     navController = navController,
                     startDestination = Screen.Home.route,
+                    enterTransition = {
+                        fadeIn(animationSpec = tween(180)) +
+                            scaleIn(initialScale = 0.94f, animationSpec = tween(200)) +
+                            slideInHorizontally(initialOffsetX = { it / 8 }, animationSpec = tween(200))
+                    },
+                    exitTransition = {
+                        fadeOut(animationSpec = tween(150)) +
+                            scaleOut(targetScale = 0.96f, animationSpec = tween(180)) +
+                            slideOutHorizontally(targetOffsetX = { -it / 10 }, animationSpec = tween(180))
+                    },
+                    popEnterTransition = {
+                        fadeIn(animationSpec = tween(180)) +
+                            scaleIn(initialScale = 0.96f, animationSpec = tween(200))
+                    },
+                    popExitTransition = {
+                        fadeOut(animationSpec = tween(150)) +
+                            scaleOut(targetScale = 0.94f, animationSpec = tween(180))
+                    },
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
@@ -370,6 +430,11 @@ fun ShunyxRootApp(
                     composable(Screen.Notifications.route) {
                         NotificationsScreen(
                             viewModel = notificationsViewModel,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                    composable(Screen.Files.route) {
+                        FilesScreen(
                             onBack = { navController.popBackStack() }
                         )
                     }

@@ -17,7 +17,8 @@ data class UserPreferences(
     val terminalHistoryEnabled: Boolean = true,
     val terminalSuggestionsEnabled: Boolean = true,
     val hideSensitiveNotifications: Boolean = true,
-    val immersiveModeEnabled: Boolean = false
+    val immersiveModeEnabled: Boolean = false,
+    val operatorIdentityName: String = ""
 )
 
 enum class ClockFormatMode(val label: String) {

@@ -115,6 +115,17 @@ class SettingsViewModel(
         viewModelScope.launch { settingsRepository.setImmersiveModeEnabled(enabled) }
     }
 
+    fun setOperatorIdentityName(name: String) {
+        viewModelScope.launch {
+            settingsRepository.setOperatorIdentityName(name)
+            statusMessageFlow.value = if (name.trim().isEmpty()) {
+                "Operator identity check cleared."
+            } else {
+                "Operator identity set to '${name.trim()}'."
+            }
+        }
+    }
+
     fun setSessionTimeoutSeconds(seconds: Int) {
         viewModelScope.launch {
             val currentPolicy = uiState.value.securitySettings.policy

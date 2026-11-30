@@ -66,6 +66,7 @@ class TerminalViewModelTest {
         override suspend fun setImmersiveModeEnabled(enabled: Boolean) { flow.value = flow.value.copy(immersiveModeEnabled = enabled) }
         override suspend fun setMatrixPowerMode(mode: MatrixPowerMode) { flow.value = flow.value.copy(matrixPowerMode = mode) }
         override suspend fun setBatterySaverProfileEnabled(enabled: Boolean) { flow.value = flow.value.copy(batterySaverProfileEnabled = enabled) }
+        override suspend fun setOperatorIdentityName(name: String) { flow.value = flow.value.copy(operatorIdentityName = name) }
     }
 
     private class FakeSystemStatusRepository : SystemStatusRepository {

@@ -175,6 +175,7 @@ fun CyberPinGateDialog(
     targetTitle: String,
     subtitle: String = "ACCESS AUTHORIZATION REQUIRED",
     authResult: PinAuthResult?,
+    expectedIdentityName: String? = null,
     showRecoveryOption: Boolean = false,
     onSubmitPin: (String) -> Unit,
     onRecoverWithMaster: (() -> Unit)? = null,
@@ -183,6 +184,10 @@ fun CyberPinGateDialog(
     val colors = ShunyxTheme.colors
     var pin by remember { mutableStateOf("") }
     var showPin by remember { mutableStateOf(false) }
+    val requiresIdentity = !expectedIdentityName.isNullOrBlank()
+    var identityVerified by remember(expectedIdentityName) { mutableStateOf(!requiresIdentity) }
+    var identityInput by remember { mutableStateOf("") }
+    var identityError by remember { mutableStateOf<String?>(null) }
 
     val initialLockout = (authResult as? PinAuthResult.LockedOut)?.remainingSeconds ?: 0L
     var cooldownRemaining by remember(authResult) { mutableIntStateOf(initialLockout.toInt()) }
@@ -252,54 +257,105 @@ fun CyberPinGateDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                PinDisplayRow(
-                    pin = pin,
-                    showPin = showPin,
-                    onToggleVisibility = { showPin = !showPin }
-                )
+                if (!identityVerified) {
+                    Text(
+                        text = "[AUTH_CHALLENGE // IDENTITY PROOF]",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.cyberGreen
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    CommandField(
+                        value = identityInput,
+                        onValueChange = {
+                            identityInput = it
+                            identityError = null
+                        },
+                        placeholder = "ENTER OPERATOR CALLSIGN...",
+                        fieldDescription = "Operator identity name",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (!identityError.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .neonBorder(borderColor = colors.error, cornerRadius = 8.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = colors.error.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = identityError!!,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.error,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    CyberButton(
+                        text = "VERIFY IDENTITY",
+                        filled = true,
+                        onClick = {
+                            if (identityInput.trim().equals(expectedIdentityName?.trim(), ignoreCase = true)) {
+                                identityVerified = true
+                                identityError = null
+                            } else {
+                                identityError = "[!] INTRUSION ALERT: IDENTITY MISMATCH — ACCESS DENIED"
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    PinDisplayRow(
+                        pin = pin,
+                        showPin = showPin,
+                        onToggleVisibility = { showPin = !showPin }
+                    )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                when {
-                    cooldownRemaining > 0 -> {
-                        Text(
-                            text = "SECURITY COOLDOWN ACTIVE (${cooldownRemaining}s)",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.warning,
-                            textAlign = TextAlign.Center
-                        )
+                    when {
+                        cooldownRemaining > 0 -> {
+                            Text(
+                                text = "SECURITY COOLDOWN ACTIVE (${cooldownRemaining}s)",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.warning,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        authResult is PinAuthResult.InvalidPin -> {
+                            Text(
+                                text = "ACCESS DENIED — ${authResult.remainingAttemptsBeforeCooldown} ATTEMPTS REMAINING",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.error,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        else -> {
+                            Text(
+                                text = "ENTER SECURITY PIN",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.textSecondary
+                            )
+                        }
                     }
-                    authResult is PinAuthResult.InvalidPin -> {
-                        Text(
-                            text = "ACCESS DENIED — ${authResult.remainingAttemptsBeforeCooldown} ATTEMPTS REMAINING",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.error,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                    else -> {
-                        Text(
-                            text = "ENTER SECURITY PIN",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.textSecondary
-                        )
-                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    CyberNumericKeypad(
+                        enabled = cooldownRemaining <= 0,
+                        onDigit = { digit ->
+                            if (pin.length < 8) pin += digit
+                        },
+                        onBackspace = {
+                            if (pin.isNotEmpty()) pin = pin.dropLast(1)
+                        },
+                        onEnter = {
+                            if (pin.isNotEmpty()) onSubmitPin(pin)
+                        }
+                    )
                 }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                CyberNumericKeypad(
-                    enabled = cooldownRemaining <= 0,
-                    onDigit = { digit ->
-                        if (pin.length < 8) pin += digit
-                    },
-                    onBackspace = {
-                        if (pin.isNotEmpty()) pin = pin.dropLast(1)
-                    },
-                    onEnter = {
-                        if (pin.isNotEmpty()) onSubmitPin(pin)
-                    }
-                )
 
                 Spacer(modifier = Modifier.height(10.dp))
 

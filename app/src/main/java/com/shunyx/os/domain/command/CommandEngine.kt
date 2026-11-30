@@ -27,7 +27,8 @@ enum class TerminalDestination {
     NOTIFICATIONS,
     SECURITY_DASHBOARD,
     RECOVERY_CENTER,
-    PERFORMANCE_ENGINE
+    PERFORMANCE_ENGINE,
+    FILES
 }
 
 sealed interface TerminalAction {
@@ -200,6 +201,7 @@ class CommandEngine(
                 DndCommandHandler(),
                 AirplaneCommandHandler(),
                 NotificationsCommandHandler(),
+                FilesCommandHandler(),
                 SecurityCommandHandler(),
                 RecoveryCommandHandler(),
                 PerformanceCommandHandler(),
@@ -1229,6 +1231,17 @@ private class NotificationsCommandHandler : CommandHandler {
         CommandResult.Action(
             action = TerminalAction.Navigate(TerminalDestination.NOTIFICATIONS),
             lines = listOf(TerminalLine("OPENING CYBER NOTIFICATION CENTER...", EntryTone.ACCENT))
+        )
+}
+
+private class FilesCommandHandler : CommandHandler {
+    override val name = "files"
+    override val aliases = listOf("media", "vault")
+    override val description = "Open SHUNYX Files, Images & Videos Vault"
+    override fun execute(command: ParsedCommand, context: CommandContext): CommandResult =
+        CommandResult.Action(
+            action = TerminalAction.Navigate(TerminalDestination.FILES),
+            lines = listOf(TerminalLine("OPENING FILES // MEDIA VAULT...", EntryTone.ACCENT))
         )
 }
 

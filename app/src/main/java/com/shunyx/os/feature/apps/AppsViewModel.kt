@@ -53,7 +53,8 @@ sealed interface AppsModalState {
     data class AppDetails(val app: ManagedApp) : AppsModalState
     data class PinGateForLaunch(
         val app: ManagedApp,
-        val authResult: PinAuthResult? = null
+        val authResult: PinAuthResult? = null,
+        val allowExternalLaunch: Boolean = false
     ) : AppsModalState
     data class EnablePinForApp(val app: ManagedApp, val error: String? = null) : AppsModalState
     data class ChangePinForApp(
@@ -72,6 +73,11 @@ sealed interface AppsModalState {
     data class AliasManager(
         val prefillPackageName: String? = null,
         val prefillAlias: String = "",
+        val error: String? = null
+    ) : AppsModalState
+
+    data class LockAllApps(
+        val initialIdentityName: String = "",
         val error: String? = null
     ) : AppsModalState
 }
@@ -95,6 +101,7 @@ data class AppsUiState(
     val aliases: List<AppAlias> = emptyList(),
     val securitySettings: SecuritySettings = SecuritySettings(),
     val showSystemApps: Boolean = false,
+    val operatorIdentityName: String = "",
     val visibilityStatus: PackageVisibilityStatus = PackageVisibilityStatus.OK,
     val discoveryError: String? = null,
     val modalState: AppsModalState = AppsModalState.None,
@@ -165,6 +172,7 @@ class AppsViewModel(
             aliases = base.aliases,
             securitySettings = base.security,
             showSystemApps = base.prefs.showSystemApps,
+            operatorIdentityName = base.prefs.operatorIdentityName,
             visibilityStatus = base.discovery.visibilityStatus,
             discoveryError = base.discovery.errorMessage,
             modalState = modal,
@@ -207,6 +215,59 @@ class AppsViewModel(
 
     fun dismissModal() {
         modalStateFlow.value = AppsModalState.None
+    }
+
+    fun openLockAllApps() {
+        val state = uiState.value
+        if (state.managedApps.isEmpty()) {
+            bannerFlow.value = "NO IMPORTED APPS TO LOCK."
+            return
+        }
+        modalStateFlow.value = AppsModalState.LockAllApps(
+            initialIdentityName = state.operatorIdentityName
+        )
+    }
+
+    fun confirmLockAllApps(identityName: String, pin: String, confirmPin: String) {
+        val trimmedName = identityName.trim()
+        if (trimmedName.isBlank()) {
+            modalStateFlow.value = AppsModalState.LockAllApps(
+                initialIdentityName = identityName,
+                error = "Identity proof name is required."
+            )
+            return
+        }
+        if (pin.length < 4 || !pin.all { it.isDigit() }) {
+            modalStateFlow.value = AppsModalState.LockAllApps(
+                initialIdentityName = trimmedName,
+                error = "PIN must be at least 4 digits."
+            )
+            return
+        }
+        if (pin != confirmPin) {
+            modalStateFlow.value = AppsModalState.LockAllApps(
+                initialIdentityName = trimmedName,
+                error = "PINs do not match."
+            )
+            return
+        }
+
+        viewModelScope.launch {
+            settingsRepository.setOperatorIdentityName(trimmedName)
+            if (!pinAuthManager.isMasterPinConfigured()) {
+                pinAuthManager.setupMasterPin(pin, confirmPin)
+            }
+            val apps = uiState.value.managedApps
+            var lockedCount = 0
+            apps.forEach { app ->
+                val result = securityUseCase.enableProtectionWithPin(app.packageName, pin, confirmPin)
+                if (result is SetupPinResult.Success) {
+                    lockedCount++
+                }
+            }
+            modalStateFlow.value = AppsModalState.None
+            bannerFlow.value = "LOCKED $lockedCount APPS WITH IDENTITY '$trimmedName'."
+        }
     }
 
     fun openImportFlow(app: InstalledAppInfo) {
@@ -296,31 +357,60 @@ class AppsViewModel(
     }
 
     fun requestLaunch(app: ManagedApp) {
-        val installed = discoveryRepository.isPackageInstalledAndEnabled(app.packageName)
-        when (val check = launchUseCase.requestLaunch(app, installed)) {
-            is LaunchCheckResult.RequiresPin -> {
-                modalStateFlow.value = AppsModalState.PinGateForLaunch(app)
+        viewModelScope.launch {
+            if (app.isProtected || pinAuthManager.isMasterPinConfigured()) {
+                modalStateFlow.value = AppsModalState.PinGateForLaunch(app, allowExternalLaunch = false)
+            } else {
+                modalStateFlow.value = AppsModalState.AppDetails(app)
+                bannerFlow.value = "APPS OPEN VIA TERMINAL ONLY: open ${app.appName.lowercase()}"
             }
-            is LaunchCheckResult.Completed -> {
-                handleLaunchOutcome(app, check.outcome)
+        }
+    }
+
+    fun requestTerminalLaunch(app: ManagedApp) {
+        viewModelScope.launch {
+            if (app.isProtected || pinAuthManager.isMasterPinConfigured()) {
+                modalStateFlow.value = AppsModalState.PinGateForLaunch(app, allowExternalLaunch = true)
+            } else {
+                handleLaunchOutcome(app, launchUseCase.launchAfterPinVerified(app.packageName))
             }
         }
     }
 
     fun submitLaunchPin(app: ManagedApp, pin: String) {
+        val allowLaunch = (modalStateFlow.value as? AppsModalState.PinGateForLaunch)?.allowExternalLaunch == true
         viewModelScope.launch {
-            when (val res = pinAuthManager.verifyAppPin(app.packageName, pin)) {
+            val res = if (app.isProtected) {
+                pinAuthManager.verifyAppPin(app.packageName, pin)
+            } else {
+                pinAuthManager.verifyMasterPin(pin)
+            }
+            when (res) {
                 PinAuthResult.Success -> {
                     managedAppRepository.updateLastAuthenticated(app.packageName, System.currentTimeMillis())
-                    modalStateFlow.value = AppsModalState.None
-                    handleLaunchOutcome(app, launchUseCase.launchAfterPinVerified(app.packageName))
+                    if (allowLaunch) {
+                        modalStateFlow.value = AppsModalState.None
+                        handleLaunchOutcome(app, launchUseCase.launchAfterPinVerified(app.packageName))
+                    } else {
+                        modalStateFlow.value = AppsModalState.AppDetails(app)
+                        bannerFlow.value = "2-STEP VERIFIED. RUN 'open ${app.appName.lowercase()}' IN TERMINAL TO LAUNCH."
+                    }
                 }
                 is PinAuthResult.InvalidPin,
                 is PinAuthResult.LockedOut -> {
-                    modalStateFlow.value = AppsModalState.PinGateForLaunch(app, authResult = res)
+                    modalStateFlow.value = AppsModalState.PinGateForLaunch(
+                        app = app,
+                        authResult = res,
+                        allowExternalLaunch = allowLaunch
+                    )
                 }
                 PinAuthResult.NotConfigured -> {
-                    modalStateFlow.value = AppsModalState.EnablePinForApp(app)
+                    if (allowLaunch) {
+                        modalStateFlow.value = AppsModalState.None
+                        handleLaunchOutcome(app, launchUseCase.launchAfterPinVerified(app.packageName))
+                    } else {
+                        modalStateFlow.value = AppsModalState.EnablePinForApp(app)
+                    }
                 }
             }
         }
